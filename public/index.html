@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0" />
+		<title>MimbarCast - Layar Proyektor</title>
+		<link
+			rel="stylesheet"
+			href="css/style.css" />
+	</head>
+	<body>
+		<div id="app">
+			<div style="position: absolute; top: 10px; right: 10px; z-index: 1000; display: flex; gap: 10px">
+				<button
+					id="btn-show-qr"
+					style="padding: 8px 15px; font-size: 14px; cursor: pointer; border-radius: 5px; border: none; background: #3498db; color: white; font-weight: bold">
+					📱 QR Remote
+				</button>
+				<button
+					id="btn-theme"
+					style="padding: 8px 15px; font-size: 14px; cursor: pointer; border-radius: 5px; border: none; background: rgba(85, 85, 85, 0.6); color: white">
+					💡 Tema
+				</button>
+			</div>
+
+			<div id="idle-screen"><h1>MimbarCast Siap Digunakan...</h1></div>
+
+			<div
+				id="alkitab-screen"
+				class="hidden"
+				style="display: flex; flex-direction: column; text-align: left">
+				<div
+					id="projector-bible-header"
+					style="padding: 2vw 4vw; font-size: 3.5vw; font-weight: bold; background: #222; border-bottom: 2px solid #444; color: #ffd700">
+					Kitab Pasal
+				</div>
+				<div
+					id="projector-verses-container"
+					style="flex: 1; overflow-y: hidden; padding: 2vw 0; font-size: 3.5vw; line-height: 1.6"></div>
+			</div>
+
+			<div
+				id="canvas-screen"
+				class="hidden">
+				<canvas id="projector-canvas"></canvas>
+			</div>
+		</div>
+
+		<div
+			id="qr-modal"
+			class="hidden">
+			<div id="qr-modal-content">
+				<h2>Scan untuk Menjadi Remote</h2>
+				<div id="qrcode-box"></div>
+				<div id="qr-url-text">http://192...</div>
+				<button id="btn-close-qr">Tutup</button>
+			</div>
+		</div>
+
+		<script src="/socket.io/socket.io.js"></script>
+		<script src="js/fabric.min.js"></script>
+		<script src="js/qrcode.min.js"></script>
+		<script src="js/main.js"></script>
+	</body>
+</html>

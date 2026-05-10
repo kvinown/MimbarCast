@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="id">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+		<title>MimbarCast - Remote</title>
+		<link
+			rel="stylesheet"
+			href="css/style.css" />
+	</head>
+	<body>
+		<div id="remote-app">
+			<div class="tabs">
+				<button
+					class="tab-btn active"
+					id="btn-tab-alkitab"
+					onclick="switchTab('alkitab')">
+					📖 Alkitab
+				</button>
+				<button
+					class="tab-btn"
+					id="btn-tab-canvas"
+					onclick="switchTab('canvas')">
+					✏️ Whiteboard
+				</button>
+			</div>
+
+			<div
+				id="tab-alkitab"
+				class="tab-content active split-screen">
+				<div class="bible-sidebar">
+					<div class="testament-tabs">
+						<button
+							class="t-btn active"
+							id="btn-tab-pl">
+							Lama
+						</button>
+						<button
+							class="t-btn"
+							id="btn-tab-pb">
+							Baru
+						</button>
+					</div>
+					<div class="sidebar-lists">
+						<ul
+							class="book-list"
+							id="book-list"></ul>
+						<ul
+							class="chapter-list"
+							id="chapter-list"></ul>
+					</div>
+				</div>
+
+				<div class="bible-content">
+					<div class="bible-content-header">
+						<div style="display: flex; align-items: center; gap: 10px">
+							<h2
+								id="view-title"
+								style="margin: 0; font-size: 20px">
+								Memuat...
+							</h2>
+						</div>
+
+						<div style="display: flex; align-items: center; gap: 8px">
+							<button
+								id="btn-font-minus"
+								class="icon-btn"
+								title="Perkecil Font">
+								A-
+							</button>
+							<button
+								id="btn-font-plus"
+								class="icon-btn"
+								title="Perbesar Font">
+								A+
+							</button>
+							<span
+								style="color: #7f8c8d; margin: 0 5px"
+								class="hide-mobile"
+								>|</span
+							>
+							<input
+								type="text"
+								id="quick-search"
+								placeholder="Cari firman..."
+								style="padding: 8px 10px; border-radius: 6px; border: none; outline: none; flex: 1; font-size: 15px" />
+							<button
+								class="btn-primary"
+								id="btn-quick-search"
+								style="margin: 0; padding: 8px 15px; border-radius: 6px">
+								Cari
+							</button>
+						</div>
+					</div>
+					<div
+						class="verses-container"
+						id="verses-display">
+						<div style="text-align: center; color: #95a5a6; margin-top: 50px">Memuat Alkitab...</div>
+					</div>
+				</div>
+			</div>
+
+			<div
+				id="tab-canvas"
+				class="tab-content"
+				style="display: none">
+				<div class="sidebar-tools">
+					<button
+						id="tool-select"
+						class="tool-btn">
+						🖱️<span>Geser</span>
+					</button>
+					<button
+						id="tool-pen"
+						class="tool-btn active">
+						✏️<span>Pen</span>
+					</button>
+					<button
+						id="tool-text"
+						class="tool-btn">
+						🔤<span>Teks</span>
+					</button>
+					<button
+						id="tool-eraser"
+						class="tool-btn">
+						🧽<span>Hapus</span>
+					</button>
+
+					<div style="width: 80%; border-top: 1px solid #7f8c8d; margin: 5px 0"></div>
+					<button
+						id="btn-undo"
+						class="tool-btn">
+						↩️<span>Undo</span>
+					</button>
+					<button
+						id="btn-redo"
+						class="tool-btn">
+						↪️<span>Redo</span>
+					</button>
+
+					<div style="width: 80%; border-top: 1px solid #7f8c8d; margin: 5px 0"></div>
+					<input
+						type="color"
+						id="color-picker"
+						value="#ff0000"
+						title="Pilih Warna" />
+					<input
+						type="range"
+						id="brush-size"
+						min="1"
+						max="30"
+						value="5"
+						style="transform: rotate(270deg); width: 60px; margin: 30px 0; cursor: pointer" />
+
+					<div style="width: 80%; border-top: 1px solid #7f8c8d; margin: 5px 0"></div>
+					<button
+						id="btn-zoom-in"
+						class="tool-btn">
+						🔍<span>Zoom In</span>
+					</button>
+					<button
+						id="btn-zoom-out"
+						class="tool-btn">
+						🔍<span>Zoom Out</span>
+					</button>
+				</div>
+				<div class="canvas-area">
+					<div class="action-bar">
+						<button
+							class="btn-primary"
+							id="btn-show-canvas"
+							style="flex: 1; font-size: 12px; padding: 10px; margin-top: 0">
+							🚀 Tampilkan Layar
+						</button>
+						<button
+							class="btn-danger"
+							id="btn-clear-canvas"
+							style="flex: 1; font-size: 12px; padding: 10px; margin-top: 0">
+							🗑️ Clear Area
+						</button>
+					</div>
+					<div
+						id="canvas-container"
+						style="flex: 1; position: relative">
+						<canvas id="remote-canvas"></canvas>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div
+			class="search-modal"
+			id="search-modal">
+			<div class="search-modal-content">
+				<div class="search-header">
+					<input
+						type="text"
+						id="input-search"
+						placeholder="Ketik kata yang ingin dicari (misal: kasih)..." />
+					<button
+						class="btn-primary"
+						id="btn-do-search"
+						style="margin: 0; width: auto; padding: 0 15px">
+						Cari
+					</button>
+					<button
+						class="btn-close-search"
+						id="btn-close-search">
+						X
+					</button>
+				</div>
+				<ul
+					class="search-results"
+					id="search-results-list"></ul>
+			</div>
+		</div>
+
+		<script src="/socket.io/socket.io.js"></script>
+		<script src="js/fabric.min.js"></script>
+		<script src="js/remote.js"></script>
+	</body>
+</html>
