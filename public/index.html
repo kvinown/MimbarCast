@@ -30,22 +30,38 @@
 			<div
 				id="alkitab-screen"
 				class="hidden"
-				style="display: flex; flex-direction: column; text-align: left">
+				style="display: flex; flex-direction: column; text-align: left; position: relative">
 				<div
 					id="projector-bible-header"
 					style="padding: 2vw 4vw; font-size: 3.5vw; font-weight: bold; background: #222; border-bottom: 2px solid #444; color: #ffd700">
 					Kitab Pasal
 				</div>
-				<div
-					id="projector-verses-container"
-					style="flex: 1; overflow-y: hidden; padding: 2vw 0; font-size: 3.5vw; line-height: 1.6"></div>
+				<div style="flex: 1; position: relative; overflow: hidden">
+					<div
+						id="projector-verses-container"
+						style="width: 100%; height: 100%; overflow-y: hidden; padding: 2vw 0; font-size: 3.5vw; line-height: 1.6"></div>
+					<canvas
+						id="projector-bible-canvas"
+						style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50"></canvas>
+				</div>
 			</div>
 
 			<div
 				id="canvas-screen"
-				class="hidden">
+				class="hidden"
+				style="position: relative; width: 100%; height: 100%">
 				<canvas id="projector-canvas"></canvas>
 			</div>
+
+			<!-- Laser Pointer Visual Element -->
+			<div
+				id="laser-pointer"
+				class="laser-dot hidden"></div>
+
+			<!-- Blackout Overlay (Layar Hitam Khotbah) -->
+			<div
+				id="blackout-overlay"
+				class="blackout-screen hidden"></div>
 		</div>
 
 		<div

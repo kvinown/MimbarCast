@@ -30,6 +30,8 @@ let currentScreenState = {
 	mode: "idle",
 	data: null,
 };
+let isBlackout = false;
+let sermonBookmarks = [];
 
 // Mendapatkan IP Address lokal untuk QR Code
 function getLocalIpAddress() {
@@ -56,16 +58,32 @@ io.on("connection", (socket) => {
 	// Mengirimkan URL server ke proyektor untuk dibuat QR Code
 	socket.emit("server-info", REMOTE_URL);
 	socket.emit("sync-state", currentScreenState);
+	socket.emit("blackout-state", isBlackout);
+	socket.emit("bookmarks-sync", sermonBookmarks);
 
 	socket.on("change-screen", (newState) => {
 		currentScreenState = newState;
 		io.emit("sync-state", currentScreenState);
 	});
 
+	socket.on("blackout-toggle", (state) => {
+		isBlackout = typeof state === "boolean" ? state : !isBlackout;
+		io.emit("blackout-state", isBlackout);
+	});
+
+	socket.on("bookmarks-update", (list) => {
+		sermonBookmarks = list || [];
+		io.emit("bookmarks-sync", sermonBookmarks);
+	});
+
 	socket.on("canvas-sync", (canvasJson) => socket.broadcast.emit("canvas-sync", canvasJson));
 	socket.on("canvas-clear", () => socket.broadcast.emit("canvas-clear"));
 	socket.on("live-draw", (data) => socket.broadcast.emit("live-draw", data));
 	socket.on("live-draw-end", () => socket.broadcast.emit("live-draw-end"));
+	socket.on("laser-point", (data) => socket.broadcast.emit("laser-point", data));
+	socket.on("laser-end", () => socket.broadcast.emit("laser-end"));
+	socket.on("bible-overlay-sync", (data) => socket.broadcast.emit("bible-overlay-sync", data));
+	socket.on("bible-overlay-clear", () => socket.broadcast.emit("bible-overlay-clear"));
 	socket.on("alkitab-scroll", (percent) => socket.broadcast.emit("alkitab-scroll", percent));
 	socket.on("alkitab-highlight", (verseNum) => socket.broadcast.emit("alkitab-highlight", verseNum));
 

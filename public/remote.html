@@ -5,13 +5,14 @@
 		<meta
 			name="viewport"
 			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-		<title>MimbarCast - Remote</title>
+		<title>MimbarCast - Remote Khotbah</title>
 		<link
 			rel="stylesheet"
 			href="css/style.css" />
 	</head>
 	<body>
 		<div id="remote-app">
+			<!-- Header Navigasi & Kontrol Mimbar -->
 			<div class="tabs">
 				<button
 					class="tab-btn active"
@@ -25,8 +26,21 @@
 					onclick="switchTab('canvas')">
 					✏️ Whiteboard
 				</button>
+				<button
+					class="header-btn btn-bookmark-header"
+					id="btn-open-bookmarks"
+					title="Daftar Ayat Khotbah Hari Ini">
+					⭐ Khotbah <span id="bookmark-badge" class="bookmark-badge">0</span>
+				</button>
+				<button
+					class="header-btn btn-blackout"
+					id="btn-toggle-blackout"
+					title="Padamkan Layar Proyektor (Fokus Mimbar)">
+					⬛ Layar Hitam
+				</button>
 			</div>
 
+			<!-- TAB 1: ALKITAB -->
 			<div
 				id="tab-alkitab"
 				class="tab-content active split-screen">
@@ -55,15 +69,29 @@
 
 				<div class="bible-content">
 					<div class="bible-content-header">
-						<div style="display: flex; align-items: center; gap: 10px">
+						<div style="display: flex; align-items: center; gap: 8px">
 							<h2
 								id="view-title"
-								style="margin: 0; font-size: 20px">
+								style="margin: 0; font-size: 18px">
 								Memuat...
 							</h2>
+							<button
+								id="btn-bookmark-current"
+								class="icon-btn"
+								title="Simpan ayat ini ke daftar khotbah"
+								style="background: #d35400; border-color: #e67e22; font-size: 13px">
+								⭐ Simpan
+							</button>
+							<button
+								id="btn-toggle-bible-annot"
+								class="icon-btn"
+								title="Coret / Sorot langsung di atas ayat"
+								style="background: #8e44ad; border-color: #9b59b6; font-size: 13px">
+								✏️ Coret Teks
+							</button>
 						</div>
 
-						<div style="display: flex; align-items: center; gap: 8px">
+						<div style="display: flex; align-items: center; gap: 6px">
 							<button
 								id="btn-font-minus"
 								class="icon-btn"
@@ -76,111 +104,284 @@
 								title="Perbesar Font">
 								A+
 							</button>
-							<span
-								style="color: #7f8c8d; margin: 0 5px"
-								class="hide-mobile"
-								>|</span
-							>
 							<input
 								type="text"
 								id="quick-search"
-								placeholder="Cari firman..."
-								style="padding: 8px 10px; border-radius: 6px; border: none; outline: none; flex: 1; font-size: 15px" />
+								placeholder="Cari kata di Alkitab..."
+								style="padding: 7px 10px; border-radius: 6px; border: none; outline: none; font-size: 14px; width: 140px" />
 							<button
 								class="btn-primary"
 								id="btn-quick-search"
-								style="margin: 0; padding: 8px 15px; border-radius: 6px">
+								style="margin: 0; padding: 7px 12px; border-radius: 6px; font-size: 13px">
 								Cari
 							</button>
 						</div>
 					</div>
+
+					<div style="flex: 1; position: relative; overflow: hidden; display: flex">
+						<div
+							class="verses-container"
+							id="verses-display">
+							<div style="text-align: center; color: #95a5a6; margin-top: 50px">Memuat Alkitab...</div>
+						</div>
+						<!-- Canvas Anotasi Overlay di atas Alkitab -->
+						<canvas id="remote-bible-canvas"></canvas>
+					</div>
+
+					<!-- Floating Toolbar saat Mode Coret Alkitab Aktif -->
 					<div
-						class="verses-container"
-						id="verses-display">
-						<div style="text-align: center; color: #95a5a6; margin-top: 50px">Memuat Alkitab...</div>
+						id="bible-annot-toolbar"
+						class="bible-annot-toolbar hidden">
+						<button
+							id="btn-annot-pen"
+							class="annot-btn active">
+							✏️ Pen
+						</button>
+						<button
+							id="btn-annot-stabilo"
+							class="annot-btn">
+							🖍️ Stabilo
+						</button>
+						<button
+							id="btn-annot-color-yellow"
+							class="swatch-btn active"
+							style="background: #f1c40f"
+							title="Kuning"></button>
+						<button
+							id="btn-annot-color-red"
+							class="swatch-btn"
+							style="background: #e74c3c"
+							title="Merah"></button>
+						<button
+							id="btn-annot-color-green"
+							class="swatch-btn"
+							style="background: #2ecc71"
+							title="Hijau"></button>
+						<button
+							id="btn-annot-clear"
+							class="annot-btn"
+							style="background: #e74c3c">
+							🗑️ Bersihkan
+						</button>
+						<button
+							id="btn-annot-close"
+							class="annot-btn"
+							style="background: #7f8c8d">
+							✖ Selesai
+						</button>
 					</div>
 				</div>
 			</div>
 
+			<!-- TAB 2: WHITEBOARD MULTI-SLIDE -->
 			<div
 				id="tab-canvas"
 				class="tab-content"
 				style="display: none">
+				<!-- Sidebar Alat Gambar -->
 				<div class="sidebar-tools">
 					<button
 						id="tool-select"
-						class="tool-btn">
+						class="tool-btn"
+						title="Geser / Pilih">
 						🖱️<span>Geser</span>
 					</button>
 					<button
 						id="tool-pen"
-						class="tool-btn active">
+						class="tool-btn active"
+						title="Pena">
 						✏️<span>Pen</span>
 					</button>
 					<button
+						id="tool-stabilo"
+						class="tool-btn"
+						title="Stabilo Transparan">
+						🖍️<span>Stabilo</span>
+					</button>
+					<button
+						id="tool-laser"
+						class="tool-btn"
+						title="Laser Pointer Instan">
+						🔴<span>Laser</span>
+					</button>
+					<button
+						id="tool-shapes"
+						class="tool-btn"
+						title="Bentuk (Panah, Kotak, dll)">
+						🔷<span>Bentuk</span>
+					</button>
+					<button
 						id="tool-text"
-						class="tool-btn">
+						class="tool-btn"
+						title="Tulis Teks">
 						🔤<span>Teks</span>
 					</button>
 					<button
 						id="tool-eraser"
-						class="tool-btn">
+						class="tool-btn"
+						title="Hapus Garis">
 						🧽<span>Hapus</span>
 					</button>
 
-					<div style="width: 80%; border-top: 1px solid #7f8c8d; margin: 5px 0"></div>
+					<div style="width: 80%; border-top: 1px solid #7f8c8d; margin: 3px 0"></div>
+
 					<button
 						id="btn-undo"
-						class="tool-btn">
+						class="tool-btn"
+						title="Undo">
 						↩️<span>Undo</span>
 					</button>
 					<button
 						id="btn-redo"
-						class="tool-btn">
+						class="tool-btn"
+						title="Redo">
 						↪️<span>Redo</span>
 					</button>
 
-					<div style="width: 80%; border-top: 1px solid #7f8c8d; margin: 5px 0"></div>
+					<div style="width: 80%; border-top: 1px solid #7f8c8d; margin: 3px 0"></div>
+
+					<!-- Palet Warna Cepat -->
+					<div class="color-swatches">
+						<button
+							class="swatch-btn"
+							data-color="#ffffff"
+							style="background: #ffffff"
+							title="Putih"></button>
+						<button
+							class="swatch-btn"
+							data-color="#f1c40f"
+							style="background: #f1c40f"
+							title="Kuning"></button>
+						<button
+							class="swatch-btn active"
+							data-color="#e74c3c"
+							style="background: #e74c3c"
+							title="Merah"></button>
+						<button
+							class="swatch-btn"
+							data-color="#3498db"
+							style="background: #3498db"
+							title="Biru"></button>
+						<button
+							class="swatch-btn"
+							data-color="#2ecc71"
+							style="background: #2ecc71"
+							title="Hijau"></button>
+						<button
+							class="swatch-btn"
+							data-color="#111111"
+							style="background: #111111"
+							title="Hitam"></button>
+					</div>
+
 					<input
 						type="color"
 						id="color-picker"
-						value="#ff0000"
-						title="Pilih Warna" />
+						value="#e74c3c"
+						title="Pilih Warna Kustom" />
+
+					<div style="width: 80%; border-top: 1px solid #7f8c8d; margin: 3px 0"></div>
+
+					<!-- Preset Ketebalan Garis -->
+					<div class="size-presets">
+						<button
+							class="size-btn"
+							data-size="3">
+							Tipis
+						</button>
+						<button
+							class="size-btn active"
+							data-size="7">
+							Sedang
+						</button>
+						<button
+							class="size-btn"
+							data-size="16">
+							Tebal
+						</button>
+					</div>
+
 					<input
 						type="range"
 						id="brush-size"
 						min="1"
-						max="30"
-						value="5"
-						style="transform: rotate(270deg); width: 60px; margin: 30px 0; cursor: pointer" />
+						max="40"
+						value="7"
+						style="display: none" />
 
-					<div style="width: 80%; border-top: 1px solid #7f8c8d; margin: 5px 0"></div>
+					<div style="width: 80%; border-top: 1px solid #7f8c8d; margin: 3px 0"></div>
+
 					<button
 						id="btn-zoom-in"
 						class="tool-btn">
-						🔍<span>Zoom In</span>
+						🔍<span>+</span>
 					</button>
 					<button
 						id="btn-zoom-out"
 						class="tool-btn">
-						🔍<span>Zoom Out</span>
+						🔍<span>-</span>
 					</button>
 				</div>
+
+				<!-- Area Gambar Utama -->
 				<div class="canvas-area">
+					<!-- Bar Navigasi Multi-Slide -->
+					<div class="multi-slide-bar">
+						<button
+							id="btn-add-slide"
+							class="slide-nav-btn"
+							title="Tambah Lembar Baru">
+							➕ Lembar Baru
+						</button>
+						<button
+							id="btn-prev-slide"
+							class="slide-nav-btn"
+							title="Lembar Sebelumnya">
+							◀
+						</button>
+						<span
+							id="slide-indicator"
+							class="slide-indicator"
+							>Lembar 1 / 1</span
+						>
+						<button
+							id="btn-next-slide"
+							class="slide-nav-btn"
+							title="Lembar Berikutnya">
+							▶
+						</button>
+						<button
+							id="btn-del-slide"
+							class="slide-nav-btn"
+							style="background: #7f8c8d"
+							title="Hapus Lembar Ini">
+							🗑️ Hapus Lembar
+						</button>
+						<button
+							id="btn-theme-canvas"
+							class="btn-theme-canvas"
+							title="Ubah Latar Papan (Hitam/Putih)">
+							🎨 Papan: Hitam
+						</button>
+					</div>
+
+					<!-- Action Bar (Proyeksikan / Clear) -->
 					<div class="action-bar">
 						<button
 							class="btn-primary"
 							id="btn-show-canvas"
-							style="flex: 1; font-size: 12px; padding: 10px; margin-top: 0">
-							🚀 Tampilkan Layar
+							style="flex: 1; font-size: 13px; padding: 10px">
+							🚀 Tampilkan ke Layar
 						</button>
 						<button
 							class="btn-danger"
 							id="btn-clear-canvas"
-							style="flex: 1; font-size: 12px; padding: 10px; margin-top: 0">
-							🗑️ Clear Area
+							style="flex: 1; font-size: 13px; padding: 10px">
+							🗑️ Bersihkan Lembar
 						</button>
 					</div>
+
+					<!-- Container Fabric.js -->
 					<div
 						id="canvas-container"
 						style="flex: 1; position: relative">
@@ -190,6 +391,57 @@
 			</div>
 		</div>
 
+		<!-- Popup Pemilih Bentuk -->
+		<div
+			id="shape-picker-menu"
+			class="shape-picker-menu hidden">
+			<button
+				class="shape-option-btn active"
+				data-shape="arrow">
+				➡️ Panah
+			</button>
+			<button
+				class="shape-option-btn"
+				data-shape="line">
+				➖ Garis Lurus
+			</button>
+			<button
+				class="shape-option-btn"
+				data-shape="rectangle">
+				⬜ Kotak
+			</button>
+			<button
+				class="shape-option-btn"
+				data-shape="circle">
+				⭕ Lingkaran
+			</button>
+		</div>
+
+		<!-- Modal Daftar Ayat Khotbah (Bookmarks) -->
+		<div
+			id="bookmarks-modal"
+			class="custom-modal">
+			<div class="modal-box">
+				<div class="modal-header">
+					<h3>⭐ Daftar Ayat Khotbah Hari Ini</h3>
+					<button
+						id="btn-close-bookmarks"
+						class="btn-close-search">
+						✕
+					</button>
+				</div>
+				<div
+					id="bookmarks-list"
+					class="modal-body">
+					<div style="text-align: center; color: #7f8c8d; padding: 30px 0">
+						Belum ada ayat khotbah yang disimpan.<br />
+						Buka ayat di tab Alkitab lalu klik tombol <b>⭐ Simpan</b>.
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Modal Pencarian Alkitab -->
 		<div
 			class="search-modal"
 			id="search-modal">
@@ -208,7 +460,7 @@
 					<button
 						class="btn-close-search"
 						id="btn-close-search">
-						X
+						✕
 					</button>
 				</div>
 				<ul

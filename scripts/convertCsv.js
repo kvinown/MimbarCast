@@ -5,50 +5,21 @@ const csv = require("csv-parser");
 const inputFilePath = path.join(__dirname, "../data/tb.csv");
 const outputFilePath = path.join(__dirname, "../data/alkitab-tb.json");
 
-// Senarai Kitab untuk Perjanjian Lama dan Perjanjian Baru
+// Senarai Kitab untuk Perjanjian Lama dan Perjanjian Baru (sesuai singkatan di tb.csv)
 const daftarPL = [
-	"Kej",
-	"Kel",
-	"Ima",
-	"Bil",
-	"Ula",
-	"Yos",
-	"Hak",
-	"Rut",
-	"1 Sam",
-	"2 Sam",
-	"1 Raj",
-	"2 Raj",
-	"1 Taw",
-	"2 Taw",
-	"Ezr",
-	"Neh",
-	"Est",
-	"Ayb",
-	"Maz",
-	"Ams",
-	"Pkh",
-	"Kid",
-	"Yes",
-	"Yer",
-	"Rat",
-	"Yeh",
-	"Dan",
-	"Hos",
-	"Yoe",
-	"Amo",
-	"Oba",
-	"Yun",
-	"Mik",
-	"Nah",
-	"Hab",
-	"Zef",
-	"Hag",
-	"Zak",
-	"Mal",
+	"Kej", "Kel", "Ima", "Bil", "Ula", "Yos", "Hak", "Rut",
+	"1Sa", "2Sa", "1Ra", "2Ra", "1Ta", "2Ta", "Ezr", "Neh",
+	"Est", "Ayb", "Mzm", "Ams", "Pkh", "Kid", "Yes", "Yer",
+	"Rat", "Yeh", "Dan", "Hos", "Yoe", "Amo", "Oba", "Yun",
+	"Mik", "Nah", "Hab", "Zef", "Hag", "Zak", "Mal"
 ];
 
-const daftarPB = ["Mat", "Mar", "Luk", "Yoh", "Kis", "Rom", "1 Kor", "2 Kor", "Gal", "Efe", "Flp", "Kol", "1 Tes", "2 Tes", "1 Tim", "2 Tim", "Tit", "Flm", "Ibr", "Yak", "1 Pet", "2 Pet", "1 Yoh", "2 Yoh", "3 Yoh", "Yud", "Why"];
+const daftarPB = [
+	"Mat", "Mrk", "Luk", "Yoh", "Kis", "Rom", "1Ko", "2Ko",
+	"Gal", "Efe", "Flp", "Kol", "1Te", "2Te", "1Ti", "2Ti",
+	"Tit", "Flm", "Ibr", "Yak", "1Pt", "2Pt", "1Yo", "2Yo",
+	"3Yo", "Yud", "Why"
+];
 
 const namaKitabMap = {
 	Kej: "Kejadian",
@@ -59,17 +30,17 @@ const namaKitabMap = {
 	Yos: "Yosua",
 	Hak: "Hakim-hakim",
 	Rut: "Rut",
-	"1 Sam": "1 Samuel",
-	"2 Sam": "2 Samuel",
-	"1 Raj": "1 Raja-raja",
-	"2 Raj": "2 Raja-raja",
-	"1 Taw": "1 Tawarikh",
-	"2 Taw": "2 Tawarikh",
+	"1Sa": "1 Samuel",
+	"2Sa": "2 Samuel",
+	"1Ra": "1 Raja-raja",
+	"2Ra": "2 Raja-raja",
+	"1Ta": "1 Tawarikh",
+	"2Ta": "2 Tawarikh",
 	Ezr: "Ezra",
 	Neh: "Nehemia",
 	Est: "Ester",
 	Ayb: "Ayub",
-	Maz: "Mazmur",
+	Mzm: "Mazmur",
 	Ams: "Amsal",
 	Pkh: "Pengkhotbah",
 	Kid: "Kidung Agung",
@@ -91,30 +62,30 @@ const namaKitabMap = {
 	Zak: "Zakharia",
 	Mal: "Maleakhi",
 	Mat: "Matius",
-	Mar: "Markus",
+	Mrk: "Markus",
 	Luk: "Lukas",
 	Yoh: "Yohanes",
 	Kis: "Kisah Para Rasul",
 	Rom: "Roma",
-	"1 Kor": "1 Korintus",
-	"2 Kor": "2 Korintus",
+	"1Ko": "1 Korintus",
+	"2Ko": "2 Korintus",
 	Gal: "Galatia",
 	Efe: "Efesus",
 	Flp: "Filipi",
 	Kol: "Kolose",
-	"1 Tes": "1 Tesalonika",
-	"2 Tes": "2 Tesalonika",
-	"1 Tim": "1 Timotius",
-	"2 Tim": "2 Timotius",
+	"1Te": "1 Tesalonika",
+	"2Te": "2 Tesalonika",
+	"1Ti": "1 Timotius",
+	"2Ti": "2 Timotius",
 	Tit: "Titus",
 	Flm: "Filemon",
 	Ibr: "Ibrani",
 	Yak: "Yakobus",
-	"1 Pet": "1 Petrus",
-	"2 Pet": "2 Petrus",
-	"1 Yoh": "1 Yohanes",
-	"2 Yoh": "2 Yohanes",
-	"3 Yoh": "3 Yohanes",
+	"1Pt": "1 Petrus",
+	"2Pt": "2 Petrus",
+	"1Yo": "1 Yohanes",
+	"2Yo": "2 Yohanes",
+	"3Yo": "3 Yohanes",
 	Yud: "Yudas",
 	Why: "Wahyu",
 };
@@ -127,12 +98,17 @@ fs.createReadStream(inputFilePath)
 	.pipe(csv())
 	.on("data", (row) => {
 		const { kitab, pasal, ayat, firman } = row;
+		if (!kitab || !pasal || !ayat || !firman) return;
 
-		if (!tempDb[kitab]) tempDb[kitab] = {};
-		if (!tempDb[kitab][pasal]) tempDb[kitab][pasal] = [];
+		const k = kitab.trim();
+		const p = parseInt(pasal.trim(), 10);
+		const a = parseInt(ayat.trim(), 10);
 
-		tempDb[kitab][pasal].push({
-			nomor: parseInt(ayat),
+		if (!tempDb[k]) tempDb[k] = {};
+		if (!tempDb[k][p]) tempDb[k][p] = [];
+
+		tempDb[k][p].push({
+			nomor: a,
 			firman: firman.trim(),
 		});
 	})
@@ -145,31 +121,49 @@ fs.createReadStream(inputFilePath)
 			perjanjian_baru: [],
 		};
 
-		for (const [singkatan, pasalObj] of Object.entries(tempDb)) {
-			const kitabData = {
-				nama: namaKitabMap[singkatan] || singkatan,
-				singkatan: singkatan,
-				pasal: [],
-			};
-
-			for (const [noPasal, arrayAyat] of Object.entries(pasalObj)) {
-				kitabData.pasal.push({
-					nomor: parseInt(noPasal),
-					ayat: arrayAyat,
+		// Susun PL secara berurutan sesuai daftarPL
+		daftarPL.forEach((singkatan) => {
+			if (tempDb[singkatan]) {
+				const pasalObj = tempDb[singkatan];
+				const kitabData = {
+					nama: namaKitabMap[singkatan] || singkatan,
+					singkatan: singkatan,
+					pasal: [],
+				};
+				const sortedPasalKeys = Object.keys(pasalObj).map(Number).sort((a, b) => a - b);
+				sortedPasalKeys.forEach((noPasal) => {
+					kitabData.pasal.push({
+						nomor: noPasal,
+						ayat: pasalObj[noPasal].sort((a, b) => a.nomor - b.nomor),
+					});
 				});
-			}
-
-			// Pisahkan ke dalam array yang bersesuaian
-			if (daftarPL.includes(singkatan)) {
 				finalData.perjanjian_lama.push(kitabData);
-			} else if (daftarPB.includes(singkatan)) {
+			}
+		});
+
+		// Susun PB secara berurutan sesuai daftarPB
+		daftarPB.forEach((singkatan) => {
+			if (tempDb[singkatan]) {
+				const pasalObj = tempDb[singkatan];
+				const kitabData = {
+					nama: namaKitabMap[singkatan] || singkatan,
+					singkatan: singkatan,
+					pasal: [],
+				};
+				const sortedPasalKeys = Object.keys(pasalObj).map(Number).sort((a, b) => a - b);
+				sortedPasalKeys.forEach((noPasal) => {
+					kitabData.pasal.push({
+						nomor: noPasal,
+						ayat: pasalObj[noPasal].sort((a, b) => a.nomor - b.nomor),
+					});
+				});
 				finalData.perjanjian_baru.push(kitabData);
 			}
-		}
+		});
 
 		fs.writeFileSync(outputFilePath, JSON.stringify(finalData, null, 2), "utf-8");
 
-		console.log("🎉 Berjaya! Fail alkitab-tb.json telah dibuat dengan pembahagian PL dan PB.");
+		console.log(`🎉 Berhasil! PL: ${finalData.perjanjian_lama.length} kitab, PB: ${finalData.perjanjian_baru.length} kitab. Total: ${finalData.perjanjian_lama.length + finalData.perjanjian_baru.length} kitab.`);
 	})
 	.on("error", (err) => {
 		console.error("❌ Terdapat ralat semasa membaca CSV:", err);
