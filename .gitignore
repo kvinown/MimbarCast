@@ -1,3 +1,5 @@
 node_modules/
 *.exe
 .env
+data/session-state.json
+data/session-state.json.tmp

@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0"
 title MimbarCast - Server Khotbah
 color 0b
 echo ====================================================

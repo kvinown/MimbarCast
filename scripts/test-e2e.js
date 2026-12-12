@@ -1,13 +1,20 @@
 const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { spawn, spawnSync } = require("child_process");
 const { io } = require("socket.io-client");
 const assert = require("assert");
 
-const BASE_URL = "http://localhost:3000";
+const TEST_PORT = 3099;
+const BASE_URL = `http://localhost:${TEST_PORT}`;
+const ROOT_DIR = path.join(__dirname, "..");
+const SESSION_PATH = path.join(ROOT_DIR, "data", "session-state.json");
+const SESSION_TMP_PATH = path.join(ROOT_DIR, "data", "session-state.json.tmp");
 
-function fetchHttp(path) {
+function fetchHttp(urlPath) {
 	return new Promise((resolve, reject) => {
 		http
-			.get(`${BASE_URL}${path}`, (res) => {
+			.get(`${BASE_URL}${urlPath}`, (res) => {
 				let data = "";
 				res.on("data", (chunk) => (data += chunk));
 				res.on("end", () => resolve({ status: res.statusCode, data }));
@@ -16,184 +23,764 @@ function fetchHttp(path) {
 	});
 }
 
-async function runTests() {
-	console.log("==========================================");
-	console.log("🧪 MEMULAI PENGUJIAN END-TO-END MIMBARCAST");
-	console.log("==========================================");
-
-	// TEST 1: HTTP Endpoints & Content Checks
-	console.log("\n[1/5] Menguji HTTP Endpoints...");
-	const indexRes = await fetchHttp("/");
-	assert.strictEqual(indexRes.status, 200, "Index page should return 200");
-	assert.ok(indexRes.data.includes("projector-bible-canvas"), "index.html must include projector-bible-canvas");
-	assert.ok(indexRes.data.includes("laser-pointer"), "index.html must include laser-pointer");
-	assert.ok(indexRes.data.includes("blackout-overlay"), "index.html must include blackout-overlay");
-	console.log("  ✅ GET / (index.html proyektor) OK");
-
-	const remoteRes = await fetchHttp("/remote.html");
-	assert.strictEqual(remoteRes.status, 200, "Remote page should return 200");
-	assert.ok(remoteRes.data.includes("btn-toggle-blackout"), "remote.html must include btn-toggle-blackout");
-	assert.ok(remoteRes.data.includes("btn-open-bookmarks"), "remote.html must include btn-open-bookmarks");
-	assert.ok(remoteRes.data.includes("bookmarks-modal"), "remote.html must include bookmarks-modal");
-	assert.ok(remoteRes.data.includes("remote-bible-canvas"), "remote.html must include remote-bible-canvas");
-	assert.ok(remoteRes.data.includes("shape-picker-menu"), "remote.html must include shape-picker-menu");
-	assert.ok(remoteRes.data.includes("slide-indicator"), "remote.html must include slide-indicator");
-	console.log("  ✅ GET /remote.html (remote tablet) OK");
-
-	const bibleRes = await fetchHttp("/api/alkitab");
-	assert.strictEqual(bibleRes.status, 200, "Bible API should return 200");
-	const bibleJson = JSON.parse(bibleRes.data);
-	assert.ok(Array.isArray(bibleJson.perjanjian_lama), "perjanjian_lama must be array");
-	assert.ok(Array.isArray(bibleJson.perjanjian_baru), "perjanjian_baru must be array");
-	assert.strictEqual(bibleJson.perjanjian_lama.length, 39, "PL must have 39 books");
-	assert.strictEqual(bibleJson.perjanjian_baru.length, 27, "PB must have 27 books");
-	console.log("  ✅ GET /api/alkitab (Database 66 Kitab) OK");
-
-	// TEST 2: WebSocket Connection & Init Handshake
-	console.log("\n[2/5] Menguji Koneksi WebSocket & State Awal...");
-	const projectorSocket = io(BASE_URL, { autoConnect: false });
-	const remoteSocket = io(BASE_URL, { autoConnect: false });
-
-	let remoteInitState = {};
-	const remoteInitPromise = new Promise((resolve) => {
-		let count = 0;
-		const check = () => {
-			count++;
-			if (count === 3) resolve(remoteInitState);
-		};
-		remoteSocket.on("sync-state", (s) => { remoteInitState.screen = s; check(); });
-		remoteSocket.on("blackout-state", (b) => { remoteInitState.blackout = b; check(); });
-		remoteSocket.on("bookmarks-sync", (bm) => { remoteInitState.bookmarks = bm; check(); });
-	});
-
-	projectorSocket.connect();
-	remoteSocket.connect();
-
-	await new Promise((resolve) => {
-		let readyCount = 0;
-		const check = () => {
-			readyCount++;
-			if (readyCount === 2) resolve();
-		};
-		projectorSocket.on("connect", check);
-		remoteSocket.on("connect", check);
-	});
-	console.log("  ✅ Proyektor dan Remote terhubung ke server Socket.IO");
-
-	const remoteInit = await remoteInitPromise;
-	assert.ok(remoteInit.screen !== undefined, "Initial screen state must exist");
-	assert.strictEqual(typeof remoteInit.blackout, "boolean", "Initial blackout state must be boolean");
-	assert.ok(Array.isArray(remoteInit.bookmarks), "Initial bookmarks must be array");
-	console.log("  ✅ Inisialisasi awal server ke Remote OK");
-
-	// TEST 3: Fitur Blackout (Layar Hitam Khotbah)
-	console.log("\n[3/5] Menguji Fitur Blackout Layar Khotbah...");
-	const blackoutPromise = new Promise((resolve) => {
-		projectorSocket.once("blackout-state", (active) => {
-			assert.strictEqual(active, true, "Blackout should be active on projector");
-			resolve();
-		});
-	});
-	remoteSocket.emit("blackout-toggle", true);
-	await blackoutPromise;
-	console.log("  ✅ Tombol Blackout: Layar proyektor padam");
-
-	const unblackoutPromise = new Promise((resolve) => {
-		projectorSocket.once("blackout-state", (active) => {
-			assert.strictEqual(active, false, "Blackout should be inactive on projector");
-			resolve();
-		});
-	});
-	remoteSocket.emit("blackout-toggle", false);
-	await unblackoutPromise;
-	console.log("  ✅ Tombol Blackout: Layar proyektor kembali normal");
-
-	// TEST 4: Fitur Bookmark Ayat Khotbah
-	console.log("\n[4/5] Menguji Fitur Bookmark Ayat Khotbah (Playlist)...");
-	const sampleBookmarks = [
-		{ title: "Yohanes 3:16", preview: "Karena begitu besar kasih Allah...", kitab: "Yohanes", pasal: 3, ayat: 16 },
-		{ title: "Mazmur 23:1", preview: "TUHAN adalah gembalaku...", kitab: "Mazmur", pasal: 23, ayat: 1 },
-	];
-
-	const bookmarkSyncPromise = new Promise((resolve) => {
-		projectorSocket.once("bookmarks-sync", (list) => {
-			assert.strictEqual(list.length, 2, "Should receive 2 bookmarks");
-			assert.strictEqual(list[0].title, "Yohanes 3:16");
-			resolve();
-		});
-	});
-	remoteSocket.emit("bookmarks-update", sampleBookmarks);
-	await bookmarkSyncPromise;
-	console.log("  ✅ Bookmark ayat tersimpan dan tersinkronisasi antar perangkat");
-
-	// TEST 5: Fitur Whiteboard, Laser Pointer, & Anotasi Alkitab
-	console.log("\n[5/5] Menguji Laser Pointer, Multi-Slide Whiteboard, & Anotasi Alkitab...");
-
-	// 5a. Laser Pointer
-	const laserPromise = new Promise((resolve) => {
-		projectorSocket.once("laser-point", (data) => {
-			assert.strictEqual(data.x, 0.42);
-			assert.strictEqual(data.y, 0.85);
-			resolve();
-		});
-	});
-	remoteSocket.emit("laser-point", { x: 0.42, y: 0.85 });
-	await laserPromise;
-
-	const laserEndPromise = new Promise((resolve) => {
-		projectorSocket.once("laser-end", resolve);
-	});
-	remoteSocket.emit("laser-end");
-	await laserEndPromise;
-	console.log("  ✅ Laser Pointer: Koordinat dan event laser-end tersinkronisasi mulus");
-
-	// 5b. Anotasi Alkitab (Overlay)
-	const bibleOverlayPromise = new Promise((resolve) => {
-		projectorSocket.once("bible-overlay-sync", (data) => {
-			assert.ok(data.image.startsWith("data:image/png;base64,"), "Bible overlay image dataURL received");
-			resolve();
-		});
-	});
-	remoteSocket.emit("bible-overlay-sync", { image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" });
-	await bibleOverlayPromise;
-
-	const bibleClearPromise = new Promise((resolve) => {
-		projectorSocket.once("bible-overlay-clear", resolve);
-	});
-	remoteSocket.emit("bible-overlay-clear");
-	await bibleClearPromise;
-	console.log("  ✅ Anotasi Alkitab: Gambar coretan overlay dan bersihkan coretan OK");
-
-	// 5c. Multi-slide Canvas Sync & Theme
-	const canvasSyncPromise = new Promise((resolve) => {
-		projectorSocket.once("canvas-sync", (data) => {
-			assert.strictEqual(data.bgTheme, "blackboard", "Canvas theme must be blackboard");
-			assert.strictEqual(data.width, 1024);
-			resolve();
-		});
-	});
-	remoteSocket.emit("canvas-sync", {
-		json: { objects: [] },
-		width: 1024,
-		height: 768,
-		zoom: 1,
-		vpt: [1, 0, 0, 1, 0, 0],
-		bgTheme: "blackboard",
-	});
-	await canvasSyncPromise;
-	console.log("  ✅ Whiteboard Multi-Slide: Sync state dan tema papan hitam OK");
-
-	// Cleanup
-	projectorSocket.disconnect();
-	remoteSocket.disconnect();
-
-	console.log("\n==========================================");
-	console.log("🎉 SEMUA PENGUJIAN END-TO-END BERHASIL 100%!");
-	console.log("==========================================\n");
-	process.exit(0);
+function wait(ms) {
+	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-runTests().catch((err) => {
-	console.error("\n❌ PENGUJIAN GAGAL:", err);
-	process.exit(1);
-});
+function startServer(port = TEST_PORT) {
+	return new Promise((resolve, reject) => {
+		const proc = spawn(process.execPath, ["server.js"], {
+			cwd: ROOT_DIR,
+			env: { ...process.env, PORT: String(port) },
+			stdio: ["ignore", "pipe", "pipe"],
+		});
+
+		let stdout = "";
+		let stderr = "";
+		let settled = false;
+
+		const timer = setTimeout(() => {
+			if (!settled) {
+				settled = true;
+				reject(new Error(`Server startup timeout.\nSTDOUT: ${stdout}\nSTDERR: ${stderr}`));
+			}
+		}, 10000);
+
+		proc.stdout.on("data", (chunk) => {
+			stdout += chunk.toString();
+			if (!settled && stdout.includes("MimbarCast Server Berjalan")) {
+				settled = true;
+				clearTimeout(timer);
+				resolve({ proc, getLogs: () => ({ stdout, stderr }) });
+			}
+		});
+
+		proc.stderr.on("data", (chunk) => {
+			stderr += chunk.toString();
+		});
+
+		proc.on("exit", (code) => {
+			if (!settled) {
+				settled = true;
+				clearTimeout(timer);
+				reject(new Error(`Server exited early with code ${code}.\nSTDOUT: ${stdout}\nSTDERR: ${stderr}`));
+			}
+		});
+	});
+}
+
+function stopServer(proc) {
+	return new Promise((resolve) => {
+		if (!proc || proc.killed || proc.exitCode !== null) return resolve();
+		const fallback = setTimeout(() => {
+			try {
+				proc.kill("SIGKILL");
+			} catch (_) {}
+			resolve();
+		}, 3000);
+		proc.once("exit", () => {
+			clearTimeout(fallback);
+			resolve();
+		});
+		proc.kill("SIGTERM");
+	});
+}
+
+function connectAndCollectInit(expectedEvents) {
+	return new Promise((resolve, reject) => {
+		const sock = io(BASE_URL, { forceNew: true, reconnection: false });
+		const received = {};
+		const timer = setTimeout(() => {
+			sock.disconnect();
+			reject(new Error(`Timeout waiting for init events: ${expectedEvents.filter((e) => !(e in received)).join(", ")}`));
+		}, 5000);
+
+		expectedEvents.forEach((ev) => {
+			sock.once(ev, (payload) => {
+				received[ev] = payload;
+				if (expectedEvents.every((name) => name in received)) {
+					clearTimeout(timer);
+					resolve({ sock, received });
+				}
+			});
+		});
+
+		sock.on("connect_error", (err) => {
+			clearTimeout(timer);
+			reject(err);
+		});
+	});
+}
+
+async function runTests() {
+	console.log("==================================================");
+	console.log("🧪 MEMULAI PENGUJIAN END-TO-END MIMBARCAST V2 (FASE 1 - 4)");
+	console.log("==================================================");
+
+	const hadSessionFile = fs.existsSync(SESSION_PATH);
+	const sessionBackup = hadSessionFile ? fs.readFileSync(SESSION_PATH, "utf-8") : null;
+	if (hadSessionFile) fs.unlinkSync(SESSION_PATH);
+	if (fs.existsSync(SESSION_TMP_PATH)) fs.unlinkSync(SESSION_TMP_PATH);
+
+	let server1 = null;
+	let server2 = null;
+	let server3 = null;
+	const socketsToClose = [];
+
+	try {
+		// --------------------------------------------------
+		// 1. Start Server #1 & Uji HTTP Endpoints Dasar
+		// --------------------------------------------------
+		console.log("\n[1/15] Menyalakan Server & Menguji HTTP Endpoints Dasar...");
+		server1 = await startServer(TEST_PORT);
+		const logs1 = server1.getLogs().stdout;
+		assert.ok(logs1.includes("MimbarCast Server Berjalan"), "Startup banner must print");
+		console.log(`  ✅ Server berjalan di port uji ${TEST_PORT}`);
+
+		const indexRes = await fetchHttp("/");
+		assert.strictEqual(indexRes.status, 200);
+		assert.ok(indexRes.data.includes("display-conn-status"), "index.html harus punya #display-conn-status");
+		assert.ok(indexRes.data.includes("blackout-overlay"), "index.html harus punya #blackout-overlay");
+		assert.ok(indexRes.data.includes("btn-proj-font-minus"), "index.html harus punya #btn-proj-font-minus");
+		assert.ok(indexRes.data.includes("btn-proj-font-plus"), "index.html harus punya #btn-proj-font-plus");
+		assert.ok(indexRes.data.includes("projector-controls"), "index.html harus punya #projector-controls");
+		assert.ok(indexRes.data.includes("projector-bible-stage"), "index.html harus punya #projector-bible-stage");
+		console.log("  ✅ GET / (Display + kontrol font proyektor + virtual stage) OK");
+
+		const remoteRes = await fetchHttp("/remote.html");
+		assert.strictEqual(remoteRes.status, 200);
+		assert.ok(remoteRes.data.includes("connection-status"), "remote.html harus punya #connection-status");
+		assert.ok(remoteRes.data.includes("slide-indicator"), "remote.html harus punya #slide-indicator");
+		assert.ok(remoteRes.data.includes("btn-toggle-focus-mode"), "remote.html harus punya #btn-toggle-focus-mode");
+		assert.ok(remoteRes.data.includes("btn-remote-theme"), "remote.html harus punya #btn-remote-theme");
+		assert.ok(remoteRes.data.includes("bible-mirror-overlay"), "remote.html harus punya #bible-mirror-overlay");
+		assert.ok(remoteRes.data.includes("text-input-modal") && remoteRes.data.includes("confirm-modal"), "remote.html harus punya modal in-app");
+		assert.ok(remoteRes.data.includes("btn-tab-notes") && remoteRes.data.includes("tab-notes"), "remote.html harus punya tab Catatan Khotbah");
+		assert.ok(remoteRes.data.includes('type="module"') && remoteRes.data.includes("js/remote/app.js"), "remote.html harus memuat ES module js/remote/app.js");
+		assert.ok(!remoteRes.data.includes("js/remote.js"), "remote.html tidak boleh lagi memuat js/remote.js");
+		assert.ok(!remoteRes.data.includes('id="brush-size"'), "remote.html tidak boleh punya elemen mati brush-size");
+		console.log("  ✅ GET /remote.html (Remote + Mirror 1:1 + Dark Mode + Modal + Catatan + ES Module) OK");
+
+		const bibleRes = await fetchHttp("/api/alkitab");
+		assert.strictEqual(bibleRes.status, 200);
+		const bibleJson = JSON.parse(bibleRes.data);
+		assert.strictEqual(bibleJson.perjanjian_lama.length, 39, "PL harus 39 kitab");
+		assert.strictEqual(bibleJson.perjanjian_baru.length, 27, "PB harus 27 kitab");
+		console.log("  ✅ GET /api/alkitab (backward compatibility 66 Kitab) OK");
+
+		// --------------------------------------------------
+		// 2. Uji Endpoint API Alkitab Ringan Fase 2
+		// --------------------------------------------------
+		console.log("\n[2/15] Menguji Endpoint API Alkitab Ringan (/books, /chapter, /search)...");
+		const booksRes = await fetchHttp("/api/alkitab/books");
+		assert.strictEqual(booksRes.status, 200);
+		assert.ok(Buffer.byteLength(booksRes.data, "utf-8") < 20480, "Payload /api/alkitab/books harus < 20 KB");
+		assert.ok(!booksRes.data.includes("Pada mulanya Allah"), "/api/alkitab/books tidak boleh menyertakan teks firman");
+		const booksJson = JSON.parse(booksRes.data);
+		assert.strictEqual(booksJson.perjanjian_lama.length, 39);
+		assert.strictEqual(booksJson.perjanjian_baru.length, 27);
+		assert.ok(Array.isArray(booksJson.perjanjian_lama[0].pasalNumbers), "Kitab harus memiliki pasalNumbers");
+		console.log(`  ✅ GET /api/alkitab/books (${Buffer.byteLength(booksRes.data, "utf-8")} bytes, 66 kitab) OK`);
+
+		const chapRes = await fetchHttp("/api/alkitab/chapter?kitab=Kejadian&pasal=1");
+		assert.strictEqual(chapRes.status, 200);
+		const chapJson = JSON.parse(chapRes.data);
+		assert.strictEqual(chapJson.kitab, "Kejadian");
+		assert.strictEqual(chapJson.pasal, 1);
+		assert.strictEqual(chapJson.ayat.length, 31, "Kejadian 1 harus berisi 31 ayat");
+
+		const chap404Book = await fetchHttp("/api/alkitab/chapter?kitab=KitabTidakAda&pasal=1");
+		assert.strictEqual(chap404Book.status, 404);
+		const chap404Num = await fetchHttp("/api/alkitab/chapter?kitab=Kejadian&pasal=999");
+		assert.strictEqual(chap404Num.status, 404);
+
+		const searchRes = await fetchHttp("/api/alkitab/search?q=kasih");
+		assert.strictEqual(searchRes.status, 200);
+		const searchJson = JSON.parse(searchRes.data);
+		assert.ok(searchJson.totalMatches > 0, "Pencarian 'kasih' harus menemukan hasil");
+		assert.ok(searchJson.results.length > 0 && searchJson.results.length <= 100);
+
+		const specialParenRes = await fetchHttp(`/api/alkitab/search?q=${encodeURIComponent("(")}`);
+		assert.strictEqual(specialParenRes.status, 200);
+		JSON.parse(specialParenRes.data);
+
+		const specialQMarkRes = await fetchHttp(`/api/alkitab/search?q=${encodeURIComponent("?")}`);
+		assert.strictEqual(specialQMarkRes.status, 200);
+		JSON.parse(specialQMarkRes.data);
+		console.log("  ✅ API /books, /chapter (200 & 404), dan /search (kasih + '(' & '?') OK");
+
+		// --------------------------------------------------
+		// 2B. Uji Smart Quick Jump Endpoint (Fase 4)
+		// --------------------------------------------------
+		console.log("\n[2B/15] Menguji Endpoint Smart Quick Jump (/api/alkitab/jump)...");
+		const jumpCases = [
+			{ ref: "Yoh 3:16", kitab: "Yohanes", isPL: false, pasal: 3, targetVerse: 16, targetVerseEnd: null },
+			{ ref: "Yohanes 3:16", kitab: "Yohanes", isPL: false, pasal: 3, targetVerse: 16, targetVerseEnd: null },
+			{ ref: "Mzm 23:1", kitab: "Mazmur", isPL: true, pasal: 23, targetVerse: 1, targetVerseEnd: null },
+			{ ref: "Mazmur 23:1-3", kitab: "Mazmur", isPL: true, pasal: 23, targetVerse: 1, targetVerseEnd: 3 },
+			{ ref: "1 Kor 13:4", kitab: "1 Korintus", isPL: false, pasal: 13, targetVerse: 4, targetVerseEnd: null },
+			{ ref: "1Kor 13:4-7", kitab: "1 Korintus", isPL: false, pasal: 13, targetVerse: 4, targetVerseEnd: 7 },
+			{ ref: "Kej 1", kitab: "Kejadian", isPL: true, pasal: 1, targetVerse: null, targetVerseEnd: null },
+			{ ref: "2 Tim 3:16", kitab: "2 Timotius", isPL: false, pasal: 3, targetVerse: 16, targetVerseEnd: null },
+			{ ref: "Wahyu 21:4", kitab: "Wahyu", isPL: false, pasal: 21, targetVerse: 4, targetVerseEnd: null },
+			{ ref: "Kis 1:8", kitab: "Kisah Para Rasul", isPL: false, pasal: 1, targetVerse: 8, targetVerseEnd: null },
+			{ ref: "Mat 5:3", kitab: "Matius", isPL: false, pasal: 5, targetVerse: 3, targetVerseEnd: null },
+			{ ref: "Fil 4:13", kitab: "Filipi", isPL: false, pasal: 4, targetVerse: 13, targetVerseEnd: null },
+		];
+		for (const tc of jumpCases) {
+			const res = await fetchHttp(`/api/alkitab/jump?ref=${encodeURIComponent(tc.ref)}`);
+			assert.strictEqual(res.status, 200, `Jump '${tc.ref}' harus HTTP 200`);
+			const j = JSON.parse(res.data);
+			assert.strictEqual(j.kitab, tc.kitab, `Kitab mismatch for '${tc.ref}'`);
+			assert.strictEqual(j.isPL, tc.isPL, `isPL mismatch for '${tc.ref}'`);
+			assert.strictEqual(j.pasal, tc.pasal, `Pasal mismatch for '${tc.ref}'`);
+			assert.strictEqual(j.targetVerse, tc.targetVerse, `targetVerse mismatch for '${tc.ref}'`);
+			assert.strictEqual(j.targetVerseEnd, tc.targetVerseEnd, `targetVerseEnd mismatch for '${tc.ref}'`);
+			assert.ok(Array.isArray(j.ayat) && j.ayat.length > 0);
+		}
+		const nonRefJump = await fetchHttp(`/api/alkitab/jump?ref=${encodeURIComponent("kasih")}`);
+		assert.strictEqual(nonRefJump.status, 404, "Kata biasa 'kasih' bukan referensi dan harus 404");
+		const invalidVerseJump = await fetchHttp(`/api/alkitab/jump?ref=${encodeURIComponent("Yoh 3:999")}`);
+		assert.strictEqual(invalidVerseJump.status, 404, "Ayat tidak valid Yoh 3:999 harus 404");
+		console.log(`  ✅ /api/alkitab/jump (${jumpCases.length} format referensi valid + kasus 404) OK`);
+
+		// --------------------------------------------------
+		// 3. Uji EADDRINUSE Error Handling
+		// --------------------------------------------------
+		console.log("\n[3/15] Menguji Error Handling Port Bentrok (EADDRINUSE)...");
+		const dupOutcome = await new Promise((resolve) => {
+			const dup = spawn(process.execPath, ["server.js"], {
+				cwd: ROOT_DIR,
+				env: { ...process.env, PORT: String(TEST_PORT) },
+				stdio: ["ignore", "pipe", "pipe"],
+			});
+			let errText = "";
+			dup.stderr.on("data", (d) => (errText += d.toString()));
+			dup.on("exit", (code) => resolve({ code, errText }));
+		});
+		assert.notStrictEqual(dupOutcome.code, 0, "Instance kedua harus exit dengan kode error");
+		assert.ok(dupOutcome.errText.includes("sedang digunakan"), "Pesan EADDRINUSE Bahasa Indonesia harus tampil");
+		console.log("  ✅ EADDRINUSE tertangani dengan pesan error jelas");
+
+		// --------------------------------------------------
+		// 4. Koneksi Awal Display & Remote
+		// --------------------------------------------------
+		console.log("\n[4/15] Menguji Koneksi Awal Display & Remote...");
+		const disp1Conn = await connectAndCollectInit([
+			"server-info",
+			"sync-state",
+			"blackout-state",
+			"bookmarks-sync",
+			"projector-font-sync",
+			"alkitab-focus-sync",
+			"display-metrics",
+			"projector-theme-sync",
+			"bible-strokes-sync",
+			"slides-sync",
+		]);
+		const projectorSocket = disp1Conn.sock;
+		socketsToClose.push(projectorSocket);
+
+		const rem1Conn = await connectAndCollectInit([
+			"server-info",
+			"sync-state",
+			"blackout-state",
+			"bookmarks-sync",
+			"projector-font-sync",
+			"alkitab-focus-sync",
+			"display-metrics",
+			"projector-theme-sync",
+			"bible-strokes-sync",
+			"slides-sync",
+		]);
+		const remoteSocket = rem1Conn.sock;
+		socketsToClose.push(remoteSocket);
+
+		assert.strictEqual(rem1Conn.received["sync-state"].mode, "idle");
+		assert.strictEqual(rem1Conn.received["blackout-state"], false);
+		assert.strictEqual(rem1Conn.received["projector-font-sync"], 44);
+		assert.strictEqual(rem1Conn.received["alkitab-focus-sync"], false);
+		assert.strictEqual(rem1Conn.received["display-metrics"].width, 1280);
+		console.log("  ✅ Handshake & state default Fase 1-3 OK");
+
+		// --------------------------------------------------
+		// 5. Blackout & Bookmarks
+		// --------------------------------------------------
+		console.log("\n[5/15] Menguji Blackout & Bookmark Khotbah...");
+		const blackoutP = new Promise((res) => projectorSocket.once("blackout-state", res));
+		remoteSocket.emit("blackout-toggle", true);
+		assert.strictEqual(await blackoutP, true);
+
+		const sampleBookmarks = [
+			{ title: "Mazmur 23:1", preview: "TUHAN adalah gembalaku...", kitab: "Mazmur", pasal: 23, ayat: 1, isPL: true },
+			{ title: "Yohanes 3:16", preview: "Karena begitu besar...", kitab: "Yohanes", pasal: 3, ayat: 16, isPL: false },
+		];
+		const bmP = new Promise((res) => projectorSocket.once("bookmarks-sync", res));
+		remoteSocket.emit("bookmarks-update", sampleBookmarks);
+		assert.strictEqual((await bmP).length, 2);
+
+		// Uji Notes pribadi (Fase 4)
+		const notesPayload = {
+			notes: [
+				{ id: "khotbah-1", title: "Khotbah Minggu", content: "Poin 1: Baca Yoh 3:16 dan Mazmur 23:1-3.", updatedAt: 1700000000000 },
+				{ id: "khotbah-2", title: "Doa Malam", content: "Fil 4:13 memberi kekuatan.", updatedAt: 1700000001000 },
+			],
+			activeNoteId: "khotbah-2",
+		};
+		const notesP = new Promise((res) => remoteSocket.once("notes-sync", res));
+		remoteSocket.emit("notes-update", notesPayload);
+		const syncedNotes = await notesP;
+		assert.strictEqual(syncedNotes.notes.length, 2);
+		assert.strictEqual(syncedNotes.activeNoteId, "khotbah-2");
+		assert.ok(syncedNotes.notes[0].content.includes("Yoh 3:16"));
+		console.log("  ✅ Blackout, Bookmarks, & Catatan Khotbah pribadi tersinkronisasi OK");
+
+		// --------------------------------------------------
+		// 6. Uji Kontrol Font Proyektor (Clamping) & Fokus 1 Ayat + Tema
+		// --------------------------------------------------
+		console.log("\n[6/15] Menguji Font Proyektor (Clamping), Fokus 1 Ayat, Display Metrics & Tema...");
+		const fontMinP = new Promise((res) => remoteSocket.once("projector-font-sync", res));
+		projectorSocket.emit("projector-font-update", 10);
+		assert.strictEqual(await fontMinP, 28, "Font proyektor harus di-clamp min 28");
+
+		const fontMaxP = new Promise((res) => remoteSocket.once("projector-font-sync", res));
+		projectorSocket.emit("projector-font-update", 120);
+		assert.strictEqual(await fontMaxP, 76, "Font proyektor harus di-clamp max 76");
+
+		const fontNormP = new Promise((res) => remoteSocket.once("projector-font-sync", res));
+		remoteSocket.emit("projector-font-update", 52);
+		assert.strictEqual(await fontNormP, 52, "Font proyektor normal 52 harus tersinkron");
+
+		const focusP = new Promise((res) => projectorSocket.once("alkitab-focus-sync", res));
+		remoteSocket.emit("alkitab-focus-mode", true);
+		assert.strictEqual(await focusP, true);
+
+		const metricsP = new Promise((res) => remoteSocket.once("display-metrics", res));
+		projectorSocket.emit("display-metrics", { width: 1280, height: 800 });
+		const syncedMetrics = await metricsP;
+		assert.strictEqual(syncedMetrics.width, 1280);
+		assert.strictEqual(syncedMetrics.height, 800);
+
+		const themeP = new Promise((res) => remoteSocket.once("projector-theme-sync", res));
+		projectorSocket.emit("projector-theme-update", "light");
+		assert.strictEqual(await themeP, "light");
+		console.log("  ✅ Font clamping (28..76), Fokus 1 Ayat, Display Metrics, & Tema Proyektor OK");
+
+		// --------------------------------------------------
+		// 7. Alkitab Terstruktur (verses[]) & Reset Ganti Pasal (Font & Focus Tetap)
+		// --------------------------------------------------
+		console.log("\n[7/15] Menguji Payload Alkitab Terstruktur, Reset Ganti Pasal, & Ketahanan Font/Focus...");
+		const mazmurScreen = {
+			mode: "alkitab",
+			data: {
+				title: "Mazmur 23",
+				kitab: "Mazmur",
+				pasal: 23,
+				isPL: true,
+				verses: [{ nomor: 1, firman: "Mazmur Daud. TUHAN adalah gembalaku, takkan kekurangan aku." }],
+			},
+		};
+		const scr1P = new Promise((res) => projectorSocket.once("sync-state", res));
+		remoteSocket.emit("change-screen", mazmurScreen);
+		const syncedScr1 = await scr1P;
+		assert.strictEqual(syncedScr1.data.title, "Mazmur 23");
+		assert.ok(Array.isArray(syncedScr1.data.verses));
+		assert.strictEqual(syncedScr1.data.versesHtml, undefined);
+
+		const strokeTmp = {
+			id: "stroke-mazmur-1",
+			tool: "pen",
+			color: "#f1c40f",
+			width: 6,
+			points: [
+				{ x: 100, y: 120 },
+				{ x: 300, y: 120 },
+			],
+		};
+		const addMazmurP = new Promise((res) => projectorSocket.once("bible-stroke-add", res));
+		remoteSocket.emit("bible-stroke-add", strokeTmp);
+		assert.strictEqual((await addMazmurP).id, "stroke-mazmur-1");
+
+		// Ganti pasal ke Yohanes 3 -> harus reset overlayStrokes & emit bible-overlay-clear, TAPI font=52 & focusMode=true TETAP!
+		const yoh3Data = JSON.parse((await fetchHttp("/api/alkitab/chapter?kitab=Yohanes&pasal=3")).data);
+		const ovClearP = new Promise((res) => projectorSocket.once("bible-overlay-clear", res));
+		const strokesResetP = new Promise((res) => projectorSocket.once("bible-strokes-sync", res));
+		const scr2P = new Promise((res) => projectorSocket.once("sync-state", res));
+		remoteSocket.emit("change-screen", {
+			mode: "alkitab",
+			data: {
+				title: "Yohanes 3",
+				kitab: "Yohanes",
+				pasal: 3,
+				isPL: false,
+				verses: yoh3Data.ayat,
+			},
+		});
+		const [, resetStrokes, syncedScr2] = await Promise.all([ovClearP, strokesResetP, scr2P]);
+		assert.strictEqual(resetStrokes.length, 0, "Strokes harus di-reset saat pindah pasal");
+		assert.strictEqual(syncedScr2.data.title, "Yohanes 3");
+		assert.strictEqual(syncedScr2.data.verses.length, 36);
+
+		const hl2P = new Promise((res) => projectorSocket.once("alkitab-highlight", res));
+		remoteSocket.emit("alkitab-highlight", 16);
+		await hl2P;
+
+		const mirrorScrollP = new Promise((res) => projectorSocket.once("alkitab-mirror-scroll", res));
+		remoteSocket.emit("alkitab-mirror-scroll", { scrollTop: 320, percent: 0.55 });
+		const syncedMirrorScroll = await mirrorScrollP;
+		assert.strictEqual(syncedMirrorScroll.scrollTop, 320);
+		assert.strictEqual(syncedMirrorScroll.percent, 0.55);
+		console.log("  ✅ Payload verses[], reset ganti pasal, highlight, & mirror scroll OK");
+
+		// --------------------------------------------------
+		// 8. Vektor Overlay Live, Add, Undo, & Clear
+		// --------------------------------------------------
+		console.log("\n[8/15] Menguji Vektor Overlay Alkitab (Live, Add, Undo, Clear)...");
+		const stroke1 = {
+			id: "stroke-yoh-1",
+			tool: "pen",
+			color: "#e74c3c",
+			width: 6,
+			points: [
+				{ x: 180, y: 420 },
+				{ x: 460, y: 425 },
+			],
+		};
+		const stroke2 = {
+			id: "stroke-yoh-2",
+			tool: "stabilo",
+			color: "#f1c40f",
+			width: 28,
+			points: [
+				{ x: 200, y: 500 },
+				{ x: 640, y: 500 },
+			],
+		};
+
+		const liveP = new Promise((res) => projectorSocket.once("bible-stroke-live", res));
+		remoteSocket.emit("bible-stroke-live", stroke1);
+		assert.strictEqual((await liveP).id, "stroke-yoh-1");
+
+		const add1P = new Promise((res) => projectorSocket.once("bible-stroke-add", res));
+		remoteSocket.emit("bible-stroke-add", stroke1);
+		assert.strictEqual((await add1P).id, "stroke-yoh-1");
+
+		const add2P = new Promise((res) => projectorSocket.once("bible-stroke-add", res));
+		remoteSocket.emit("bible-stroke-add", stroke2);
+		assert.strictEqual((await add2P).id, "stroke-yoh-2");
+
+		// Undo 1x -> sisa stroke1
+		const undoP = new Promise((res) => projectorSocket.once("bible-strokes-sync", res));
+		remoteSocket.emit("bible-stroke-undo");
+		const afterUndo = await undoP;
+		assert.strictEqual(afterUndo.length, 1);
+		assert.strictEqual(afterUndo[0].id, "stroke-yoh-1");
+
+		// Clear -> kosong, lalu tambah lagi stroke2 agar diuji persistensi setelah restart
+		const clearOvP = new Promise((res) => projectorSocket.once("bible-overlay-clear", res));
+		const clearSyncP = new Promise((res) => projectorSocket.once("bible-strokes-sync", res));
+		remoteSocket.emit("bible-overlay-clear");
+		const [, clearedList] = await Promise.all([clearOvP, clearSyncP]);
+		assert.strictEqual(clearedList.length, 0);
+
+		const addPersistP = new Promise((res) => projectorSocket.once("bible-stroke-add", res));
+		remoteSocket.emit("bible-stroke-add", stroke2);
+		assert.strictEqual((await addPersistP).id, "stroke-yoh-2");
+		console.log("  ✅ Vektor overlay live, add, undo, clear, & re-add OK");
+
+		// --------------------------------------------------
+		// 9. Whiteboard Multi-Slide, Canvas Sync, Laser, & Canvas Clear
+		// --------------------------------------------------
+		console.log("\n[9/15] Menguji Whiteboard Multi-Slide (Ringan), Canvas Sync, & Laser...");
+		const slidePayload = {
+			slides: [{ json: { objects: [{ type: "path" }] } }, { json: { objects: [{ type: "i-text", text: "Poin 1" }] } }],
+			currentSlideIndex: 1,
+			canvasTheme: "whiteboard",
+		};
+		const slidesP = new Promise((res) => projectorSocket.once("slides-sync", res));
+		remoteSocket.emit("slides-update", slidePayload);
+		const syncedSlides = await slidesP;
+		assert.strictEqual(syncedSlides.slides.length, 2);
+		assert.strictEqual(syncedSlides.currentSlideIndex, 1);
+		assert.strictEqual(syncedSlides.canvasTheme, "whiteboard");
+		assert.strictEqual(syncedSlides.slides[0].history, undefined);
+
+		const canvasPayload = {
+			json: { objects: [{ type: "i-text", text: "Poin 1" }] },
+			width: 1024,
+			height: 768,
+			zoom: 1.2,
+			vpt: [1.2, 0, 0, 1.2, 0, 0],
+			bgTheme: "whiteboard",
+		};
+		const cSyncP = new Promise((res) => projectorSocket.once("canvas-sync", res));
+		remoteSocket.emit("canvas-sync", canvasPayload);
+		assert.strictEqual((await cSyncP).bgTheme, "whiteboard");
+
+		const cClearP = new Promise((res) => projectorSocket.once("canvas-clear", res));
+		remoteSocket.emit("canvas-clear");
+		await cClearP;
+
+		const cSync2P = new Promise((res) => projectorSocket.once("canvas-sync", res));
+		remoteSocket.emit("canvas-sync", canvasPayload);
+		await cSync2P;
+
+		const laserP = new Promise((res) => projectorSocket.once("laser-point", res));
+		remoteSocket.emit("laser-point", { x: 0.5, y: 0.5 });
+		assert.strictEqual((await laserP).x, 0.5);
+		console.log("  ✅ Multi-slide ringan, canvas-sync, canvas-clear, dan laser OK");
+
+		// --------------------------------------------------
+		// 10. Full State Re-Sync Saat Display Baru Connect Belakangan
+		// --------------------------------------------------
+		console.log("\n[10/15] Menguji Full State Re-Sync pada Display Baru (Fase 1-3)...");
+		const lateDisp = await connectAndCollectInit([
+			"server-info",
+			"sync-state",
+			"blackout-state",
+			"bookmarks-sync",
+			"projector-font-sync",
+			"alkitab-focus-sync",
+			"display-metrics",
+			"projector-theme-sync",
+			"bible-strokes-sync",
+			"slides-sync",
+			"canvas-sync",
+			"alkitab-highlight",
+			"alkitab-mirror-scroll",
+		]);
+		socketsToClose.push(lateDisp.sock);
+
+		assert.strictEqual(lateDisp.received["sync-state"].data.title, "Yohanes 3");
+		assert.strictEqual(lateDisp.received["blackout-state"], true);
+		assert.strictEqual(lateDisp.received["bookmarks-sync"].length, 2);
+		assert.strictEqual(lateDisp.received["projector-font-sync"], 52);
+		assert.strictEqual(lateDisp.received["alkitab-focus-sync"], true);
+		assert.strictEqual(lateDisp.received["display-metrics"].height, 800);
+		assert.strictEqual(lateDisp.received["projector-theme-sync"], "light");
+		assert.strictEqual(lateDisp.received["bible-strokes-sync"].length, 1);
+		assert.strictEqual(lateDisp.received["bible-strokes-sync"][0].id, "stroke-yoh-2");
+		assert.strictEqual(lateDisp.received["alkitab-highlight"], 16);
+		assert.strictEqual(lateDisp.received["alkitab-mirror-scroll"].scrollTop, 320);
+		assert.strictEqual(lateDisp.received["slides-sync"].slides.length, 2);
+		assert.strictEqual(lateDisp.received["canvas-sync"].bgTheme, "whiteboard");
+		console.log("  ✅ Display baru menerima seluruh state Fase 1-3 100%");
+
+		// --------------------------------------------------
+		// 11. Persistensi Disk & Pemulihan Setelah Server Restart
+		// --------------------------------------------------
+		console.log("\n[11/15] Menguji Persistensi data/session-state.json & Restart Server...");
+		await wait(800);
+		assert.ok(fs.existsSync(SESSION_PATH), "data/session-state.json harus terbentuk di disk");
+		const savedDisk = JSON.parse(fs.readFileSync(SESSION_PATH, "utf-8"));
+		assert.strictEqual(savedDisk.currentScreenState.data.title, "Yohanes 3");
+		assert.strictEqual(savedDisk.alkitabState.projectorFontSize, 52);
+		assert.strictEqual(savedDisk.alkitabState.focusMode, true);
+		assert.strictEqual(savedDisk.alkitabState.overlayStrokes.length, 1);
+		assert.strictEqual(savedDisk.alkitabState.overlayStrokes[0].id, "stroke-yoh-2");
+		assert.strictEqual(savedDisk.displayMetrics.height, 800);
+		assert.strictEqual(savedDisk.projectorTheme, "light");
+		assert.ok(savedDisk.sermonNotes && Array.isArray(savedDisk.sermonNotes.notes), "sermonNotes harus tersimpan di disk");
+		assert.strictEqual(savedDisk.sermonNotes.notes.length, 2);
+		assert.strictEqual(savedDisk.sermonNotes.activeNoteId, "khotbah-2");
+		assert.ok(!JSON.stringify(savedDisk.whiteboardState.slides).includes("historyStep"));
+
+		socketsToClose.forEach((s) => s.disconnect());
+		socketsToClose.length = 0;
+		await stopServer(server1.proc);
+		server1 = null;
+
+		server2 = await startServer(TEST_PORT);
+		const afterRestartDisp = await connectAndCollectInit([
+			"sync-state",
+			"blackout-state",
+			"bookmarks-sync",
+			"notes-sync",
+			"projector-font-sync",
+			"alkitab-focus-sync",
+			"display-metrics",
+			"projector-theme-sync",
+			"bible-strokes-sync",
+			"slides-sync",
+			"canvas-sync",
+			"alkitab-highlight",
+			"alkitab-mirror-scroll",
+		]);
+		socketsToClose.push(afterRestartDisp.sock);
+
+		assert.strictEqual(afterRestartDisp.received["sync-state"].data.title, "Yohanes 3");
+		assert.strictEqual(afterRestartDisp.received["notes-sync"].notes.length, 2);
+		assert.strictEqual(afterRestartDisp.received["notes-sync"].activeNoteId, "khotbah-2");
+		assert.strictEqual(afterRestartDisp.received["projector-font-sync"], 52);
+		assert.strictEqual(afterRestartDisp.received["alkitab-focus-sync"], true);
+		assert.strictEqual(afterRestartDisp.received["display-metrics"].height, 800);
+		assert.strictEqual(afterRestartDisp.received["projector-theme-sync"], "light");
+		assert.strictEqual(afterRestartDisp.received["bible-strokes-sync"].length, 1);
+		assert.strictEqual(afterRestartDisp.received["bible-strokes-sync"][0].id, "stroke-yoh-2");
+		assert.strictEqual(afterRestartDisp.received["alkitab-mirror-scroll"].scrollTop, 320);
+		console.log("  ✅ Seluruh state Fase 1-3 pulih 100% dari disk setelah restart server");
+
+		// --------------------------------------------------
+		// 12. Anti-Timpa Layar Proyektor Saat Remote Baru Connect
+		// --------------------------------------------------
+		console.log("\n[12/15] Menguji Anti-Timpa Saat Remote Baru Connect / Refresh...");
+		let displayOverwritten = false;
+		afterRestartDisp.sock.on("sync-state", (st) => {
+			if (st && st.data && st.data.title === "Kejadian 1") {
+				displayOverwritten = true;
+			}
+		});
+
+		const newRemote = await connectAndCollectInit(["sync-state", "blackout-state", "bookmarks-sync", "slides-sync"]);
+		socketsToClose.push(newRemote.sock);
+		await fetchHttp("/api/alkitab/books");
+		await wait(300);
+
+		assert.strictEqual(displayOverwritten, false);
+		assert.strictEqual(newRemote.received["sync-state"].data.title, "Yohanes 3");
+		console.log("  ✅ Anti-Timpa terverifikasi");
+
+		// --------------------------------------------------
+		// 13. Uji Fallback Kompatibilitas Session State Lama (versesHtml + overlayImage)
+		// --------------------------------------------------
+		console.log("\n[13/15] Menguji Fallback Kompatibilitas Session State V1 (versesHtml)...");
+		socketsToClose.forEach((s) => s.disconnect());
+		socketsToClose.length = 0;
+		await stopServer(server2.proc);
+		server2 = null;
+
+		const legacyOverlayData =
+			"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+		fs.writeFileSync(
+			SESSION_PATH,
+			JSON.stringify({
+				currentScreenState: {
+					mode: "alkitab",
+					data: {
+						title: "Mazmur 23",
+						versesHtml: '<div class="proj-verse-row" id="proj-verse-1"><div class="proj-verse-text"><span class="proj-verse-num">1</span> Mazmur Daud...</div></div>',
+					},
+				},
+				alkitabState: {
+					overlayImage: legacyOverlayData,
+				},
+			}),
+			"utf-8",
+		);
+
+		server3 = await startServer(TEST_PORT);
+		const legacyDisp = await connectAndCollectInit(["sync-state", "bible-overlay-sync", "projector-font-sync"]);
+		socketsToClose.push(legacyDisp.sock);
+		assert.strictEqual(legacyDisp.received["sync-state"].data.title, "Mazmur 23");
+		assert.ok(Array.isArray(legacyDisp.received["sync-state"].data.verses));
+		assert.strictEqual(legacyDisp.received["sync-state"].data.verses.length, 6);
+		assert.strictEqual(legacyDisp.received["bible-overlay-sync"].image, legacyOverlayData);
+		assert.strictEqual(legacyDisp.received["projector-font-sync"], 44);
+		console.log("  ✅ Fallback kompatibilitas session-state V1 (versesHtml + overlayImage) OK");
+
+		// --------------------------------------------------
+		// 14. Verifikasi Statis Implementasi Kode Fase 2, 3, & 4 (ES Modules)
+		// --------------------------------------------------
+		console.log("\n[14/15] Verifikasi Statis Kode Fase 2, 3, & 4 (ES Modules + Isolasi Display)...");
+		const legacyRemotePath = path.join(ROOT_DIR, "public", "js", "remote.js");
+		assert.ok(!fs.existsSync(legacyRemotePath), "public/js/remote.js monolitik harus sudah dihapus");
+
+		const remoteDir = path.join(ROOT_DIR, "public", "js", "remote");
+		const expectedModules = [
+			"state.js",
+			"socket.js",
+			"ui.js",
+			"bibleMirror.js",
+			"alkitab.js",
+			"whiteboard.js",
+			"notes.js",
+			"app.js",
+		];
+		let combinedRemoteModules = "";
+		for (const modName of expectedModules) {
+			const modPath = path.join(remoteDir, modName);
+			assert.ok(fs.existsSync(modPath), `Modul ES ${modName} harus ada di public/js/remote/`);
+			const modSource = fs.readFileSync(modPath, "utf-8");
+			const syntaxRes = spawnSync(process.execPath, ["--input-type=module", "--check"], {
+				input: modSource,
+				encoding: "utf-8",
+			});
+			assert.strictEqual(syntaxRes.status, 0, `Syntax check gagal untuk ${modName}: ${syntaxRes.stderr}`);
+			combinedRemoteModules += `\n/* ${modName} */\n${modSource}`;
+		}
+
+		assert.ok(combinedRemoteModules.includes("selectBook(remoteState.dbPL[0], { emit: false })"));
+		assert.ok(combinedRemoteModules.includes('updateCanvasTheme("blackboard", { emit: false })'));
+		assert.ok(combinedRemoteModules.includes("/api/alkitab/books"));
+		assert.ok(combinedRemoteModules.includes("/api/alkitab/chapter"));
+		assert.ok(combinedRemoteModules.includes("/api/alkitab/search"));
+		assert.ok(combinedRemoteModules.includes("/api/alkitab/jump"));
+		assert.ok(combinedRemoteModules.includes("escapeRegExp"));
+		assert.ok(combinedRemoteModules.includes("syncCanvasThrottled"));
+		assert.ok(combinedRemoteModules.includes("fabric.Group"));
+		assert.ok(combinedRemoteModules.includes("canvas.upperCanvasEl"));
+		assert.ok(combinedRemoteModules.includes("fabric.util.transformPoint"));
+		assert.ok(combinedRemoteModules.includes("note-verse-chip"));
+		assert.ok(combinedRemoteModules.includes("notes-update") && combinedRemoteModules.includes("notes-sync"));
+		assert.ok(!combinedRemoteModules.includes("versesHtml"));
+
+		// Kontrak Fase 3-4: nol alert/prompt/confirm di seluruh modul
+		assert.ok(!/\b(?:window\.)?alert\s*\(/.test(combinedRemoteModules), "Modul remote tidak boleh memanggil alert()");
+		assert.ok(!/\b(?:window\.)?prompt\s*\(/.test(combinedRemoteModules), "Modul remote tidak boleh memanggil prompt()");
+		assert.ok(!/\b(?:window\.)?confirm\s*\(/.test(combinedRemoteModules), "Modul remote tidak boleh memanggil confirm()");
+		assert.ok(combinedRemoteModules.includes("mimbarcast_remote_theme"), "Remote harus menyimpan preferensi Dark Mode ke localStorage");
+		assert.ok(combinedRemoteModules.includes("openBibleMirror") && combinedRemoteModules.includes("bible-stroke-add"), "Remote harus punya Mirror 1:1 vektor");
+		assert.ok(combinedRemoteModules.includes("showToast") && combinedRemoteModules.includes("openTextModal") && combinedRemoteModules.includes("openConfirmModal"), "Remote harus memakai UI in-app");
+
+		const mainJsSource = fs.readFileSync(path.join(ROOT_DIR, "public", "js", "main.js"), "utf-8");
+		assert.ok(mainJsSource.includes("renderProjectorVerses"));
+		assert.ok(mainJsSource.includes("isLoadingCanvas") && mainJsSource.includes("pendingCanvasData"));
+		assert.ok(!mainJsSource.includes(".innerHTML = state.data.versesHtml"));
+		assert.ok(mainJsSource.includes("scheduleHideProjectorControls"), "main.js harus punya auto-hide kontrol proyektor");
+		assert.ok(mainJsSource.includes("updateBibleStageScale"), "main.js harus punya Virtual Stage 1:1");
+		assert.ok(mainJsSource.includes("proj-focus-card"), "main.js harus mendukung Mode Fokus 1 Ayat");
+		assert.ok(!mainJsSource.includes("sermonNotes") && !mainJsSource.includes("notes-sync"), "Display (main.js) tidak boleh pernah merender sermonNotes");
+		assert.ok(!indexRes.data.includes("notes-sync") && !indexRes.data.includes("sermonNotes"), "Display (index.html) tidak boleh menyertakan catatan pribadi");
+
+		const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf-8"));
+		assert.strictEqual(pkgJson.version, "2.0.0", "package.json version harus 2.0.0");
+
+		const styleCssSource = fs.readFileSync(path.join(ROOT_DIR, "public", "css", "style.css"), "utf-8");
+		assert.ok(!styleCssSource.includes("calc(100vh - 55px)"));
+		assert.ok(styleCssSource.includes("calc(100vh - 60px)"));
+		assert.ok(!styleCssSource.includes(".blackboard-bg") && !styleCssSource.includes(".whiteboard-bg"));
+		assert.ok(styleCssSource.includes(".remote-dark") && styleCssSource.includes(".wb-props-bar"), "style.css harus punya Dark Mode & Whiteboard props bar");
+		assert.ok(styleCssSource.includes(".note-verse-chip") && styleCssSource.includes("#tab-notes"), "style.css harus punya styling panel Catatan Khotbah");
+		console.log("  ✅ Seluruh kontrak statis Fase 2-4, ES Modules (8 file), & isolasi Display terverifikasi");
+
+		// --------------------------------------------------
+		// 15. Ringkasan Akhir
+		// --------------------------------------------------
+		console.log("\n[15/15] Membersihkan file uji...");
+		console.log("\n==================================================");
+		console.log("🎉 SEMUA PENGUJIAN END-TO-END FASE 1 - 4 BERHASIL 100%!");
+		console.log("==================================================\n");
+	} finally {
+		socketsToClose.forEach((s) => {
+			try {
+				s.disconnect();
+			} catch (_) {}
+		});
+		if (server1 && server1.proc) await stopServer(server1.proc);
+		if (server2 && server2.proc) await stopServer(server2.proc);
+		if (server3 && server3.proc) await stopServer(server3.proc);
+
+		if (fs.existsSync(SESSION_PATH)) fs.unlinkSync(SESSION_PATH);
+		if (fs.existsSync(SESSION_TMP_PATH)) fs.unlinkSync(SESSION_TMP_PATH);
+		if (hadSessionFile && sessionBackup !== null) {
+			fs.writeFileSync(SESSION_PATH, sessionBackup, "utf-8");
+		}
+	}
+}
+
+runTests()
+	.then(() => process.exit(0))
+	.catch((err) => {
+		console.error("\n❌ PENGUJIAN GAGAL:", err);
+		process.exit(1);
+	});

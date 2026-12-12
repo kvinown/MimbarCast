@@ -12,37 +12,66 @@
 	</head>
 	<body>
 		<div id="app">
-			<div style="position: absolute; top: 10px; right: 10px; z-index: 1000; display: flex; gap: 10px">
+			<!-- Panel Kontrol Proyektor (Auto-Hide setelah 4 detik diam) -->
+			<div
+				id="projector-controls"
+				class="projector-controls">
+				<div class="proj-font-group">
+					<button
+						id="btn-proj-font-minus"
+						class="proj-ctrl-btn"
+						title="Perkecil Font Proyektor">
+						A-
+					</button>
+					<span
+						id="proj-font-label"
+						class="proj-font-label"
+						title="Ukuran Font Alkitab Proyektor"
+						>44px</span
+					>
+					<button
+						id="btn-proj-font-plus"
+						class="proj-ctrl-btn"
+						title="Perbesar Font Proyektor">
+						A+
+					</button>
+				</div>
 				<button
 					id="btn-show-qr"
-					style="padding: 8px 15px; font-size: 14px; cursor: pointer; border-radius: 5px; border: none; background: #3498db; color: white; font-weight: bold">
+					class="proj-ctrl-btn proj-ctrl-qr">
 					📱 QR Remote
 				</button>
 				<button
 					id="btn-theme"
-					style="padding: 8px 15px; font-size: 14px; cursor: pointer; border-radius: 5px; border: none; background: rgba(85, 85, 85, 0.6); color: white">
+					class="proj-ctrl-btn proj-ctrl-theme">
 					💡 Tema
 				</button>
 			</div>
 
 			<div id="idle-screen"><h1>MimbarCast Siap Digunakan...</h1></div>
 
+			<!-- Layar Alkitab dengan Virtual Stage 1:1 (1280px x logicalHeight) -->
 			<div
 				id="alkitab-screen"
-				class="hidden"
-				style="display: flex; flex-direction: column; text-align: left; position: relative">
+				class="hidden">
 				<div
-					id="projector-bible-header"
-					style="padding: 2vw 4vw; font-size: 3.5vw; font-weight: bold; background: #222; border-bottom: 2px solid #444; color: #ffd700">
-					Kitab Pasal
-				</div>
-				<div style="flex: 1; position: relative; overflow: hidden">
+					id="projector-bible-stage"
+					class="bible-stage-surface">
 					<div
-						id="projector-verses-container"
-						style="width: 100%; height: 100%; overflow-y: hidden; padding: 2vw 0; font-size: 3.5vw; line-height: 1.6"></div>
-					<canvas
-						id="projector-bible-canvas"
-						style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50"></canvas>
+						id="projector-bible-header"
+						class="bible-stage-header">
+						Kitab Pasal
+					</div>
+					<div
+						id="projector-stage-body"
+						class="bible-stage-body">
+						<div
+							id="projector-verses-container"
+							class="bible-stage-verses"></div>
+						<canvas
+							id="projector-bible-canvas"
+							class="bible-stage-canvas"></canvas>
+					</div>
 				</div>
 			</div>
 
@@ -62,6 +91,14 @@
 			<div
 				id="blackout-overlay"
 				class="blackout-screen hidden"></div>
+
+			<!-- Indikator Koneksi Display (Tersembunyi saat terhubung normal) -->
+			<div
+				id="display-conn-status"
+				class="display-conn-badge hidden">
+				<span class="conn-dot"></span>
+				<span id="display-conn-text">Koneksi ke server terputus</span>
+			</div>
 		</div>
 
 		<div

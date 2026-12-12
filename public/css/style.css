@@ -7,7 +7,7 @@ body {
 	padding: 0;
 	height: 100%;
 	font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-	overflow: hidden; /* Mencegah scroll bar bawaan browser */
+	overflow: hidden;
 }
 
 .hidden {
@@ -50,6 +50,60 @@ canvas {
 	overflow: hidden;
 }
 
+/* Panel Kontrol Proyektor (Auto-Hide) */
+.projector-controls {
+	position: absolute;
+	top: 12px;
+	right: 12px;
+	z-index: 1000;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	border-radius: 10px;
+	background: rgba(20, 24, 30, 0.78);
+	backdrop-filter: blur(6px);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	transition: opacity 0.35s ease;
+}
+.projector-controls.controls-hidden {
+	opacity: 0;
+	pointer-events: none;
+}
+.proj-font-group {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding-right: 6px;
+	border-right: 1px solid rgba(255, 255, 255, 0.2);
+}
+.proj-ctrl-btn {
+	padding: 7px 12px;
+	font-size: 13px;
+	font-weight: bold;
+	border: none;
+	border-radius: 6px;
+	cursor: pointer;
+	background: rgba(85, 95, 110, 0.75);
+	color: #fff;
+}
+.proj-ctrl-btn:hover {
+	background: rgba(110, 125, 145, 0.95);
+}
+.proj-ctrl-qr {
+	background: #3498db;
+}
+.proj-ctrl-qr:hover {
+	background: #2980b9;
+}
+.proj-font-label {
+	font-size: 12px;
+	font-weight: bold;
+	color: #ffd700;
+	min-width: 38px;
+	text-align: center;
+}
+
 /* Blackout Screen (Layar Hitam Khotbah) */
 .blackout-screen {
 	position: fixed;
@@ -82,37 +136,145 @@ canvas {
 	color: #555;
 }
 
-/* Fix Proyektor Full Width */
+/* Layar Alkitab Proyektor dengan Virtual Stage 1:1 (1280px logical width) */
 #alkitab-screen {
 	width: 100%;
 	height: 100%;
+	position: relative;
+	overflow: hidden;
+	text-align: left;
 }
 
-/* FIX ALKITAB PROYEKTOR INLINE (SEJAJAR ANGKA & TEKS) */
+.bible-stage-surface {
+	--proj-font-size: 44px;
+	width: 1280px;
+	display: flex;
+	flex-direction: column;
+	background: #000000;
+	color: #ffffff;
+	text-align: left;
+	box-sizing: border-box;
+	overflow: hidden;
+}
+.bible-stage-surface.stage-light {
+	background: #ffffff;
+	color: #111111;
+}
+
+.bible-stage-header {
+	padding: 22px 48px;
+	font-size: 42px;
+	line-height: 1.2;
+	font-weight: bold;
+	background: #222222;
+	color: #ffd700;
+	border-bottom: 3px solid #444444;
+	flex-shrink: 0;
+	box-sizing: border-box;
+}
+.bible-stage-surface.stage-light .bible-stage-header {
+	background: #ecf0f1;
+	color: #2c3e50;
+	border-bottom: 3px solid #bdc3c7;
+}
+
+.bible-stage-body {
+	flex: 1;
+	position: relative;
+	overflow: hidden;
+}
+
+.bible-stage-verses {
+	width: 100%;
+	height: 100%;
+	overflow-y: hidden;
+	padding: 24px 0;
+	font-size: var(--proj-font-size);
+	line-height: 1.55;
+	box-sizing: border-box;
+}
+
+.bible-stage-canvas {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	z-index: 50;
+}
+.bible-stage-canvas.drawing-active {
+	pointer-events: auto !important;
+	cursor: crosshair;
+}
+
+/* Baris Ayat Proyektor (Dimensi logis tetap untuk sinkronisasi 1:1) */
 .proj-verse-row {
-	display: flex; /* Ini adalah kunci agar angka dan firman berjejer rapi di proyektor */
+	display: flex;
 	align-items: flex-start;
 	margin-bottom: 20px;
-	padding: 10px 4vw;
+	padding: 12px 48px;
 	border-radius: 12px;
-	transition: 0.3s;
+	border-left: 10px solid transparent;
+	transition: background-color 0.25s, border-color 0.25s;
+	box-sizing: border-box;
 }
 .proj-verse-row.highlighted {
-	background: rgba(255, 215, 0, 0.2);
+	background: rgba(255, 215, 0, 0.24);
 	border-left: 10px solid #ffd700;
+	font-weight: 600;
+}
+.bible-stage-surface.stage-light .proj-verse-row.highlighted {
+	background: rgba(255, 215, 0, 0.35);
+	border-left: 10px solid #e67e22;
 }
 .proj-verse-num {
 	font-weight: bold;
 	color: #e74c3c;
-	margin-right: 20px;
+	margin-right: 22px;
 	font-size: 0.8em;
-	min-width: 4vw;
+	min-width: 48px;
+	display: inline-block;
 	text-align: right;
-	margin-top: 0.2em;
+	margin-top: 0.15em;
 }
 .proj-verse-text {
 	flex: 1;
 	text-align: left;
+}
+
+/* Mode Fokus 1 Ayat di Proyektor & Mirror */
+.bible-stage-verses.focus-mode-active {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 36px 72px;
+}
+.proj-focus-card {
+	width: 100%;
+	padding: 36px 48px;
+	border-radius: 20px;
+	background: rgba(255, 215, 0, 0.12);
+	border-left: 12px solid #ffd700;
+	box-sizing: border-box;
+}
+.bible-stage-surface.stage-light .proj-focus-card {
+	background: rgba(241, 196, 15, 0.18);
+	border-left-color: #d35400;
+}
+.proj-focus-ref {
+	font-size: 32px;
+	font-weight: bold;
+	color: #ffd700;
+	margin-bottom: 18px;
+}
+.bible-stage-surface.stage-light .proj-focus-ref {
+	color: #d35400;
+}
+.proj-focus-text {
+	font-size: calc(var(--proj-font-size) * 1.25);
+	line-height: 1.5;
+	font-weight: 600;
 }
 
 /* Modal QR Code Proyektor */
@@ -175,11 +337,11 @@ canvas {
 	height: 60px;
 	flex-shrink: 0;
 	align-items: center;
-	padding: 0 5px;
-	gap: 5px;
+	padding: 0 8px;
+	gap: 6px;
 }
 .tab-btn {
-	flex: 1.2;
+	flex: 1.1;
 	padding: 12px 10px;
 	background: none;
 	border: none;
@@ -192,6 +354,7 @@ canvas {
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
+	white-space: nowrap;
 }
 .tab-btn.active {
 	background-color: #34495e;
@@ -200,7 +363,7 @@ canvas {
 
 /* Tombol Khusus Khotbah di Header Remote */
 .header-btn {
-	padding: 10px 14px;
+	padding: 9px 12px;
 	font-size: 13px;
 	font-weight: bold;
 	border: none;
@@ -233,6 +396,11 @@ canvas {
 	background: #d35400;
 	color: white;
 }
+.btn-remote-theme {
+	background: #34495e;
+	color: #ecf0f1;
+	border: 1px solid #576574;
+}
 .bookmark-badge {
 	background: #f39c12;
 	color: #2c3e50;
@@ -251,26 +419,26 @@ canvas {
 }
 
 /* -----------------------------------
-   3A. DESAIN WHITEBOARD (100% AMAN)
+   3A. DESAIN WHITEBOARD (2-KOLOM + PROPS BAR)
    ----------------------------------- */
 #tab-canvas {
 	padding: 0;
-	height: calc(100vh - 55px);
+	height: calc(100vh - 60px);
 	flex-direction: row;
 }
 
 .sidebar-tools {
-	width: 15%;
-	min-width: 65px;
-	max-width: 85px;
+	width: 114px;
+	flex-shrink: 0;
 	height: 100%;
 	background-color: #2c3e50;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	padding: 15px 0;
-	gap: 15px;
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	align-content: start;
+	padding: 10px 8px;
+	gap: 8px;
 	overflow-y: auto;
+	box-sizing: border-box;
 	scrollbar-width: none;
 }
 .sidebar-tools::-webkit-scrollbar {
@@ -278,11 +446,11 @@ canvas {
 }
 
 .tool-btn {
-	width: 80%;
+	width: 100%;
 	aspect-ratio: 1/1;
-	border-radius: 12px;
+	border-radius: 10px;
 	border: none;
-	font-size: 16px;
+	font-size: 17px;
 	font-weight: bold;
 	background: #34495e;
 	color: white;
@@ -291,15 +459,33 @@ canvas {
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
-	flex-shrink: 0;
+	padding: 2px;
 }
 .tool-btn span {
 	font-size: 9px;
-	margin-top: 4px;
+	margin-top: 3px;
 }
 .tool-btn.active {
 	background: #3498db;
 	box-shadow: 0 0 10px rgba(52, 152, 219, 0.5);
+}
+
+/* Bar Properti Warna, Ketebalan & Zoom (Di atas kanvas) */
+.wb-props-bar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	background: #ffffff;
+	padding: 6px 12px;
+	border-bottom: 1px solid #dcdde1;
+	flex-shrink: 0;
+}
+.bar-divider {
+	width: 1px;
+	height: 24px;
+	background: rgba(127, 140, 141, 0.45);
+	flex-shrink: 0;
 }
 
 /* Fix Color Picker Bulat */
@@ -307,9 +493,9 @@ canvas {
 	-webkit-appearance: none;
 	-moz-appearance: none;
 	appearance: none;
-	width: 45px !important;
-	height: 45px !important;
-	min-height: 45px !important;
+	width: 30px !important;
+	height: 30px !important;
+	min-height: 30px !important;
 	background-color: transparent;
 	border: none;
 	cursor: pointer;
@@ -318,75 +504,77 @@ canvas {
 }
 #color-picker::-webkit-color-swatch {
 	border-radius: 50%;
-	border: 2px solid #ecf0f1;
-	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+	border: 2px solid #7f8c8d;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 #color-picker::-webkit-color-swatch-wrapper {
 	padding: 0;
 }
 #color-picker::-moz-color-swatch {
 	border-radius: 50%;
-	border: 2px solid #ecf0f1;
+	border: 2px solid #7f8c8d;
 }
 
-/* Palet Warna Cepat (Quick Swatches) */
+/* Palet Warna Cepat (Horizontal di Bar Properti) */
 .color-swatches {
 	display: flex;
-	flex-direction: column;
+	flex-direction: row;
 	gap: 8px;
 	align-items: center;
-	width: 100%;
+	flex-wrap: wrap;
 }
 .swatch-btn {
-	width: 32px;
-	height: 32px;
+	width: 28px;
+	height: 28px;
 	border-radius: 50%;
-	border: 2px solid #fff;
+	border: 2px solid #bdc3c7;
 	cursor: pointer;
-	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 	transition: transform 0.15s, border-color 0.15s;
 	flex-shrink: 0;
 }
 .swatch-btn:hover {
-	transform: scale(1.15);
+	transform: scale(1.12);
 }
 .swatch-btn.active {
 	border: 3px solid #f1c40f !important;
-	transform: scale(1.2);
-	box-shadow: 0 0 10px #f1c40f;
+	transform: scale(1.18);
+	box-shadow: 0 0 8px #f1c40f;
 }
 
-/* Preset Ketebalan Garis */
-.size-presets {
+/* Preset Ketebalan Garis & Zoom */
+.size-presets,
+.zoom-presets {
 	display: flex;
-	flex-direction: column;
+	flex-direction: row;
 	gap: 6px;
 	align-items: center;
-	width: 100%;
 }
 .size-btn {
-	width: 80%;
-	padding: 5px 2px;
-	background: #34495e;
-	border: 1px solid #7f8c8d;
+	padding: 6px 10px;
+	background: #ecf0f1;
+	border: 1px solid #bdc3c7;
 	border-radius: 6px;
-	color: #fff;
-	font-size: 11px;
+	color: #2c3e50;
+	font-size: 12px;
 	font-weight: bold;
 	cursor: pointer;
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	white-space: nowrap;
 }
 .size-btn.active {
 	background: #3498db;
-	border-color: #fff;
+	color: #ffffff;
+	border-color: #2980b9;
 }
 
 /* Popup Bentuk (Shapes Selector) */
 .shape-picker-menu {
 	position: absolute;
-	left: 90px;
+	left: 120px;
+	top: 130px;
 	background: #2c3e50;
 	padding: 10px;
 	border-radius: 10px;
@@ -416,8 +604,8 @@ canvas {
 }
 
 .canvas-area {
-	width: 85%;
-	flex-grow: 1;
+	flex: 1;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	background: #ecf0f1;
@@ -433,7 +621,7 @@ canvas {
 	background: #2c3e50;
 	color: white;
 	padding: 6px 12px;
-	gap: 8px;
+	gap: 7px;
 	flex-wrap: wrap;
 	border-bottom: 2px solid #34495e;
 }
@@ -442,52 +630,56 @@ canvas {
 	color: white;
 	border: 1px solid #7f8c8d;
 	border-radius: 6px;
-	padding: 6px 12px;
+	padding: 6px 10px;
 	font-weight: bold;
-	font-size: 13px;
+	font-size: 12px;
 	cursor: pointer;
 	display: flex;
 	align-items: center;
-	gap: 5px;
+	gap: 4px;
 	transition: 0.2s;
+	white-space: nowrap;
 }
 .slide-nav-btn:hover {
 	background: #1abc9c;
 	border-color: #fff;
 }
+.btn-slide-del {
+	background: #7f8c8d;
+}
+.btn-slide-clear {
+	background: #c0392b;
+	border-color: #e74c3c;
+}
+.btn-slide-clear:hover {
+	background: #e74c3c;
+}
+.slide-action-show {
+	padding: 7px 14px;
+	border-radius: 6px;
+	font-size: 13px;
+	white-space: nowrap;
+}
 .slide-indicator {
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: bold;
-	padding: 4px 10px;
+	padding: 5px 10px;
 	background: #1a252f;
 	border-radius: 6px;
 	color: #ffd700;
+	white-space: nowrap;
 }
 .btn-theme-canvas {
 	background: #4b6584;
 	color: white;
 	border: none;
 	border-radius: 6px;
-	padding: 6px 12px;
+	padding: 7px 11px;
 	font-size: 12px;
 	font-weight: bold;
 	cursor: pointer;
 	margin-left: auto;
-}
-.action-bar {
-	display: flex;
-	background: #fff;
-	padding: 6px 10px;
-	gap: 8px;
-	border-bottom: 1px solid #ccc;
-}
-
-/* Blackboard vs Whiteboard style */
-.blackboard-bg {
-	background-color: #121212 !important;
-}
-.whiteboard-bg {
-	background-color: #ffffff !important;
+	white-space: nowrap;
 }
 
 /* -----------------------------------
@@ -497,15 +689,15 @@ canvas {
 	display: flex;
 	flex-direction: row;
 	padding: 0;
-	height: calc(100vh - 55px);
+	height: calc(100vh - 60px);
 	background: #ffffff;
 	overflow: hidden;
 }
 
 .bible-sidebar {
-	width: 35%;
-	min-width: 250px;
-	max-width: 400px;
+	width: 34%;
+	min-width: 240px;
+	max-width: 380px;
 	border-right: 1px solid #dcdde1;
 	display: flex;
 	flex-direction: column;
@@ -514,7 +706,7 @@ canvas {
 
 .testament-tabs {
 	display: flex;
-	padding: 12px;
+	padding: 10px;
 	gap: 8px;
 	background: #ffffff;
 	border-bottom: 1px solid #dcdde1;
@@ -551,7 +743,7 @@ canvas {
 	border-right: 1px solid #dcdde1;
 }
 .book-item {
-	padding: 15px 10px;
+	padding: 14px 10px;
 	border-bottom: 1px solid #ecf0f1;
 	cursor: pointer;
 	font-size: 15px;
@@ -577,7 +769,7 @@ canvas {
 	background: #ffffff;
 }
 .chapter-item {
-	padding: 15px 10px;
+	padding: 14px 10px;
 	border-bottom: 1px solid #ecf0f1;
 	cursor: pointer;
 	font-size: 15px;
@@ -603,7 +795,7 @@ canvas {
 	overflow: hidden;
 }
 .bible-content-header {
-	padding: 12px 20px;
+	padding: 10px 16px;
 	background: #2c3e50;
 	color: white;
 	display: flex;
@@ -612,26 +804,97 @@ canvas {
 	box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
 	z-index: 10;
 	flex-wrap: wrap;
-	gap: 10px;
+	gap: 8px;
 }
+.bible-header-left,
+.bible-header-right {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+.bible-view-title {
+	margin: 0;
+	font-size: 18px;
+}
+.btn-save-bm {
+	background: #d35400;
+	border-color: #e67e22;
+	font-size: 13px;
+}
+.btn-annot-open {
+	background: #8e44ad;
+	border-color: #9b59b6;
+	font-size: 13px;
+}
+.btn-focus-toggle {
+	background: #34495e;
+	border-color: #7f8c8d;
+	font-size: 13px;
+}
+.btn-focus-toggle.active {
+	background: #16a085;
+	border-color: #1abc9c;
+	box-shadow: 0 0 8px rgba(26, 188, 156, 0.65);
+}
+.font-ctrl-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	background: rgba(0, 0, 0, 0.22);
+	padding: 3px 6px;
+	border-radius: 8px;
+}
+.font-ctrl-prefix {
+	font-size: 13px;
+}
+.remote-font-val {
+	font-size: 12px;
+	font-weight: bold;
+	color: #ffd700;
+	min-width: 20px;
+	text-align: center;
+}
+.quick-search-input {
+	padding: 7px 10px;
+	border-radius: 6px;
+	border: none;
+	outline: none;
+	font-size: 14px;
+	width: 135px;
+}
+.quick-search-btn {
+	margin: 0;
+	padding: 7px 12px;
+	border-radius: 6px;
+	font-size: 13px;
+}
+
 .icon-btn {
 	background: #34495e;
 	color: white;
 	border: 1px solid #7f8c8d;
 	border-radius: 6px;
-	padding: 6px 12px;
+	padding: 5px 10px;
 	cursor: pointer;
 	font-weight: bold;
-	font-size: 16px;
+	font-size: 14px;
 	transition: 0.2s;
 }
 .icon-btn:hover {
 	background: #1a252f;
 }
 
+.verses-wrapper {
+	flex: 1;
+	position: relative;
+	overflow: hidden;
+	display: flex;
+}
+
 .verses-container {
 	flex: 1;
-	padding: 20px 30px;
+	padding: 18px 26px;
 	overflow-y: auto;
 	font-size: 18px;
 	line-height: 1.6;
@@ -672,7 +935,94 @@ canvas {
 }
 
 /* -----------------------------------
-   3C. MODAL PENCARIAN & RESPONSIVE
+   3C. LAYAR CORET SINKRON 1:1 (MIRROR OVERLAY)
+   ----------------------------------- */
+.mirror-overlay {
+	position: fixed;
+	inset: 0;
+	background: #11161d;
+	z-index: 2500;
+	display: flex;
+	flex-direction: column;
+}
+.mirror-topbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 10px 16px;
+	background: #1e272e;
+	color: #ffffff;
+	border-bottom: 1px solid #34495e;
+}
+.mirror-title {
+	font-weight: bold;
+	font-size: 15px;
+	color: #ffd700;
+}
+.mirror-top-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.mirror-btn {
+	background: #34495e;
+	color: #ffffff;
+	border: 1px solid #576574;
+	border-radius: 8px;
+	padding: 8px 12px;
+	font-size: 13px;
+	font-weight: bold;
+	cursor: pointer;
+}
+.mirror-btn.active {
+	background: #3498db;
+	border-color: #5dade2;
+}
+.mirror-btn-danger {
+	background: #c0392b;
+	border-color: #e74c3c;
+}
+.mirror-btn-close {
+	background: #27ae60;
+	border-color: #2ecc71;
+}
+.mirror-stage-viewport {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	padding: 8px;
+	background: #0b0f14;
+}
+.mirror-stage-wrapper {
+	position: relative;
+	overflow: hidden;
+	border: 2px solid #3498db;
+	border-radius: 6px;
+	box-shadow: 0 10px 35px rgba(0, 0, 0, 0.7);
+}
+.mirror-bottombar {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 10px 16px;
+	background: #1e272e;
+	border-top: 1px solid #34495e;
+}
+.mirror-swatches {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+/* -----------------------------------
+   3D. MODAL, TOAST, & DARK MODE REMOTE
    ----------------------------------- */
 .search-modal,
 .custom-modal {
@@ -683,7 +1033,7 @@ canvas {
 	width: 100%;
 	height: 100%;
 	background: rgba(0, 0, 0, 0.75);
-	z-index: 2000;
+	z-index: 3000;
 	align-items: center;
 	justify-content: center;
 }
@@ -700,6 +1050,9 @@ canvas {
 	max-height: 85vh;
 	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
 	overflow: hidden;
+}
+.modal-box.modal-compact {
+	max-width: 440px;
 }
 .modal-header {
 	padding: 16px 20px;
@@ -722,6 +1075,81 @@ canvas {
 	padding: 15px 20px;
 	background: #f8f9fa;
 }
+.inapp-text-input {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 12px 14px;
+	font-size: 16px;
+	border: 2px solid #bdc3c7;
+	border-radius: 8px;
+	outline: none;
+	margin-bottom: 16px;
+}
+.inapp-text-input:focus {
+	border-color: #3498db;
+}
+.confirm-modal-msg {
+	margin: 4px 0 18px;
+	font-size: 15px;
+	line-height: 1.5;
+	color: #2c3e50;
+}
+.inapp-modal-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 10px;
+}
+.inapp-btn-secondary {
+	padding: 10px 18px;
+	border-radius: 8px;
+	border: 1px solid #bdc3c7;
+	background: #ecf0f1;
+	color: #2c3e50;
+	font-weight: bold;
+	cursor: pointer;
+}
+.inapp-btn-primary {
+	padding: 10px 18px;
+	border-radius: 8px;
+	font-weight: bold;
+}
+
+/* Toast Notification Non-Blocking */
+.toast-container {
+	position: fixed;
+	bottom: 20px;
+	right: 20px;
+	z-index: 4000;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	pointer-events: none;
+}
+.toast-item {
+	background: rgba(34, 47, 62, 0.95);
+	color: #ffffff;
+	padding: 12px 18px;
+	border-radius: 10px;
+	font-size: 14px;
+	font-weight: 600;
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+	border-left: 5px solid #3498db;
+	animation: toastIn 0.2s ease-out;
+}
+.toast-item.toast-success {
+	border-left-color: #2ecc71;
+}
+.toast-item.toast-warning {
+	border-left-color: #f39c12;
+}
+.toast-item.toast-error {
+	border-left-color: #e74c3c;
+}
+@keyframes toastIn {
+	from { opacity: 0; transform: translateY(10px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
 .bookmark-card {
 	display: flex;
 	align-items: center;
@@ -776,23 +1204,6 @@ canvas {
 	font-size: 13px;
 }
 
-/* Bible Annotation Overlay Toolbar */
-.bible-annot-toolbar {
-	position: absolute;
-	bottom: 20px;
-	left: 50%;
-	transform: translateX(-50%);
-	background: rgba(44, 62, 80, 0.95);
-	backdrop-filter: blur(8px);
-	padding: 10px 18px;
-	border-radius: 30px;
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
-	z-index: 100;
-	border: 1px solid rgba(255, 255, 255, 0.15);
-}
 .annot-btn {
 	background: #34495e;
 	color: white;
@@ -810,31 +1221,6 @@ canvas {
 	background: #3498db;
 }
 
-#remote-bible-canvas {
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 100%;
-	height: 100%;
-	z-index: 50;
-	pointer-events: none;
-}
-#remote-bible-canvas.drawing-active {
-	pointer-events: auto !important;
-	cursor: crosshair;
-}
-.search-modal {
-	display: none;
-	position: fixed;
-	top: 0;
-	left: 0;
-	width: 100%;
-	height: 100%;
-	background: rgba(0, 0, 0, 0.7);
-	z-index: 2000;
-	align-items: center;
-	justify-content: center;
-}
 .search-modal-content {
 	background: white;
 	width: 90%;
@@ -900,6 +1286,142 @@ canvas {
 	font-weight: bold;
 	border-radius: 3px;
 	padding: 0 2px;
+	color: #111;
+}
+
+/* Dark Mode Remote (#remote-app.remote-dark) */
+#remote-app.remote-dark {
+	background-color: #12161c;
+	color: #e6edf3;
+}
+#remote-app.remote-dark #tab-alkitab.split-screen {
+	background-color: #12161c;
+}
+#remote-app.remote-dark .bible-sidebar {
+	background-color: #161b22;
+	border-right-color: #2b3440;
+}
+#remote-app.remote-dark .testament-tabs {
+	background-color: #1b222c;
+	border-bottom-color: #2b3440;
+}
+#remote-app.remote-dark .t-btn {
+	background-color: #252e3a;
+	color: #b0bac5;
+}
+#remote-app.remote-dark .t-btn.active {
+	background-color: #3498db;
+	color: #ffffff;
+}
+#remote-app.remote-dark .book-list {
+	border-right-color: #2b3440;
+}
+#remote-app.remote-dark .book-item {
+	color: #d0d7de;
+	border-bottom-color: #222933;
+}
+#remote-app.remote-dark .book-item:hover {
+	background-color: #232b36;
+}
+#remote-app.remote-dark .book-item.active {
+	background-color: #2980b9;
+	color: #ffffff;
+}
+#remote-app.remote-dark .chapter-list {
+	background-color: #161b22;
+}
+#remote-app.remote-dark .chapter-item {
+	color: #b0bac5;
+	border-bottom-color: #222933;
+}
+#remote-app.remote-dark .chapter-item:hover {
+	background-color: #232b36;
+}
+#remote-app.remote-dark .chapter-item.active {
+	background-color: #27ae60;
+	color: #ffffff;
+}
+#remote-app.remote-dark .bible-content {
+	background-color: #0d1117;
+}
+#remote-app.remote-dark .bible-content-header {
+	background-color: #1b222c;
+	border-bottom: 1px solid #2b3440;
+}
+#remote-app.remote-dark .quick-search-input {
+	background-color: #0d1117;
+	color: #e6edf3;
+	border: 1px solid #3b4656;
+}
+#remote-app.remote-dark .verse-row:hover {
+	background-color: #1b222c;
+	border-color: #303947;
+}
+#remote-app.remote-dark .verse-row.highlighted {
+	background-color: rgba(241, 196, 15, 0.16);
+	border-color: rgba(241, 196, 15, 0.4);
+	border-left: 5px solid #f1c40f;
+}
+#remote-app.remote-dark .verse-text {
+	color: #e6edf3;
+}
+#remote-app.remote-dark .verse-num {
+	color: #ff7b72;
+}
+#remote-app.remote-dark .wb-props-bar {
+	background-color: #1b222c;
+	border-bottom-color: #2b3440;
+}
+#remote-app.remote-dark .size-btn {
+	background-color: #252e3a;
+	color: #e6edf3;
+	border-color: #425062;
+}
+#remote-app.remote-dark .size-btn.active {
+	background-color: #3498db;
+	color: #ffffff;
+	border-color: #5dade2;
+}
+body.remote-dark-body .modal-box,
+body.remote-dark-body .search-modal-content {
+	background-color: #161b22;
+	color: #e6edf3;
+}
+body.remote-dark-body .modal-body,
+body.remote-dark-body .search-results {
+	background-color: #0d1117;
+}
+body.remote-dark-body .bookmark-card {
+	background-color: #1b222c;
+	border-color: #2b3440;
+}
+body.remote-dark-body .bookmark-title {
+	color: #e6edf3;
+}
+body.remote-dark-body .bookmark-preview {
+	color: #9ba7b4;
+}
+body.remote-dark-body .search-result-item {
+	border-bottom-color: #222933;
+}
+body.remote-dark-body .search-result-item:hover {
+	background-color: #1b222c;
+}
+body.remote-dark-body .search-text {
+	color: #e6edf3;
+}
+body.remote-dark-body .confirm-modal-msg {
+	color: #e6edf3;
+}
+body.remote-dark-body .inapp-text-input {
+	background-color: #0d1117;
+	color: #e6edf3;
+	border-color: #3b4656;
+}
+body.remote-dark-body .inapp-btn-secondary {
+	background-color: #252e3a;
+	color: #e6edf3;
+	border-color: #3b4656;
 }
 
 /* Media Query HP */
@@ -921,9 +1443,388 @@ canvas {
 		flex-direction: column;
 		align-items: stretch;
 	}
-	.icon-btn,
-	#quick-search,
-	#btn-quick-search {
+	.quick-search-input {
 		flex: 1;
+	}
+	.tabs {
+		overflow-x: auto;
+	}
+	.conn-badge {
+		padding: 5px 8px;
+		font-size: 11px;
+	}
+}
+
+/* ==========================================
+   4. INDIKATOR STATUS KONEKSI REAL-TIME
+   ========================================== */
+.conn-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 10px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: bold;
+	white-space: nowrap;
+	flex-shrink: 0;
+	border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.conn-dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	display: inline-block;
+	flex-shrink: 0;
+}
+.conn-badge.conn-connected {
+	background: rgba(39, 174, 96, 0.22);
+	color: #a3f7bf;
+	border-color: rgba(46, 204, 113, 0.55);
+}
+.conn-badge.conn-connected .conn-dot {
+	background: #2ecc71;
+	box-shadow: 0 0 8px #2ecc71;
+}
+.conn-badge.conn-connecting {
+	background: rgba(243, 156, 18, 0.22);
+	color: #fde3a7;
+	border-color: rgba(241, 196, 15, 0.6);
+}
+.conn-badge.conn-connecting .conn-dot {
+	background: #f1c40f;
+	box-shadow: 0 0 8px #f1c40f;
+}
+.conn-badge.conn-disconnected {
+	background: rgba(231, 76, 60, 0.25);
+	color: #ffb3ab;
+	border-color: rgba(231, 76, 60, 0.65);
+}
+.conn-badge.conn-disconnected .conn-dot {
+	background: #e74c3c;
+	box-shadow: 0 0 8px #e74c3c;
+}
+
+.display-conn-badge {
+	position: fixed;
+	bottom: 14px;
+	right: 14px;
+	z-index: 100000;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 14px;
+	border-radius: 999px;
+	font-size: 13px;
+	font-weight: bold;
+	pointer-events: none;
+	backdrop-filter: blur(6px);
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.display-conn-badge.conn-connecting {
+	background: rgba(120, 75, 10, 0.88);
+	color: #fde3a7;
+	border: 1px solid rgba(241, 196, 15, 0.65);
+}
+.display-conn-badge.conn-connecting .conn-dot {
+	background: #f1c40f;
+}
+.display-conn-badge.conn-disconnected {
+	background: rgba(140, 28, 20, 0.88);
+	color: #ffd5d0;
+	border: 1px solid rgba(231, 76, 60, 0.7);
+}
+.display-conn-badge.conn-disconnected .conn-dot {
+	background: #e74c3c;
+}
+
+/* ==========================================
+   5. PANEL CATATAN KHOTBAH PRIBADI (#tab-notes)
+   ========================================== */
+#tab-notes.tab-panel.active {
+	display: flex;
+	flex-direction: column;
+	height: calc(100vh - 54px);
+	overflow: hidden;
+	background: #f4f6f9;
+}
+.notes-shell {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+}
+.notes-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	padding: 10px 14px;
+	background: #ffffff;
+	border-bottom: 1px solid #dce1e7;
+	flex-shrink: 0;
+}
+.notes-toolbar-group {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+.notes-toolbar-right {
+	margin-left: auto;
+	gap: 12px;
+}
+.notes-select {
+	padding: 7px 10px;
+	border-radius: 8px;
+	border: 1px solid #cbd3dc;
+	background: #ffffff;
+	color: #2c3e50;
+	font-size: 14px;
+	font-weight: 600;
+	max-width: 220px;
+}
+.notes-btn,
+.notes-mode-btn {
+	padding: 7px 11px;
+	border-radius: 8px;
+	border: 1px solid #cbd3dc;
+	background: #f4f6f8;
+	color: #2c3e50;
+	font-size: 13px;
+	font-weight: 700;
+	cursor: pointer;
+	white-space: nowrap;
+}
+.notes-btn:hover,
+.notes-mode-btn:hover {
+	background: #e9eef4;
+}
+.notes-btn.primary {
+	background: #2980b9;
+	color: #ffffff;
+	border-color: #2471a3;
+}
+.notes-btn.danger {
+	color: #c0392b;
+	border-color: #e6b0aa;
+}
+.notes-mode-btn.active {
+	background: #2c3e50;
+	color: #ffffff;
+	border-color: #2c3e50;
+}
+.notes-font-label {
+	font-size: 12px;
+	font-weight: 700;
+	color: #5d6d7e;
+	min-width: 38px;
+	text-align: center;
+}
+.notes-stay-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: #34495e;
+	cursor: pointer;
+	user-select: none;
+}
+.notes-sync-status {
+	font-size: 12px;
+	font-weight: 700;
+	color: #27ae60;
+	white-space: nowrap;
+}
+.notes-sync-status.saving {
+	color: #d68910;
+}
+
+.notes-active-verse-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 16px;
+	background: #eaf4fc;
+	border-bottom: 1px solid #b8daf5;
+	color: #1b4f72;
+	flex-shrink: 0;
+}
+.notes-active-verse-info {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	min-width: 0;
+	flex: 1;
+}
+.notes-active-verse-ref {
+	font-weight: 800;
+	font-size: 14px;
+	white-space: nowrap;
+	color: #154360;
+}
+.notes-active-verse-text {
+	font-size: 14px;
+	color: #1f618d;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.notes-active-verse-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.notes-body {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	padding: 14px 16px;
+	overflow: hidden;
+}
+.notes-textarea {
+	width: 100%;
+	height: 100%;
+	flex: 1;
+	box-sizing: border-box;
+	padding: 16px 18px;
+	border-radius: 12px;
+	border: 1px solid #d5dce4;
+	background: #ffffff;
+	color: #1c2833;
+	font-family: inherit;
+	font-size: 18px;
+	line-height: 1.65;
+	resize: none;
+	outline: none;
+}
+.notes-textarea:focus {
+	border-color: #3498db;
+	box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.14);
+}
+.notes-reader {
+	overflow-y: auto;
+	background: #ffffff;
+	margin: 14px 16px;
+	padding: 20px 24px;
+	border-radius: 12px;
+	border: 1px solid #d5dce4;
+	color: #1c2833;
+	font-size: 18px;
+	line-height: 1.75;
+	display: block;
+}
+.notes-reader-empty {
+	color: #7f8c8d;
+	font-style: italic;
+}
+.notes-reader-line {
+	min-height: 1.2em;
+	margin-bottom: 8px;
+	word-break: break-word;
+}
+.note-verse-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 9px;
+	margin: 0 2px;
+	border-radius: 999px;
+	border: 1px solid #2980b9;
+	background: #eaf4fc;
+	color: #1b4f72;
+	font-size: 0.9em;
+	font-weight: 700;
+	cursor: pointer;
+	vertical-align: baseline;
+	transition: background 0.15s ease, transform 0.1s ease;
+}
+.note-verse-chip:hover {
+	background: #d4eafa;
+}
+.note-verse-chip:active {
+	transform: scale(0.97);
+}
+
+/* Dark Mode untuk Tab Catatan Khotbah */
+#remote-app.remote-dark #tab-notes {
+	background: #0d1117;
+}
+#remote-app.remote-dark .notes-toolbar {
+	background: #161b22;
+	border-bottom-color: #2b3441;
+}
+#remote-app.remote-dark .notes-select {
+	background: #0d1117;
+	color: #e6edf3;
+	border-color: #3b4656;
+}
+#remote-app.remote-dark .notes-btn,
+#remote-app.remote-dark .notes-mode-btn {
+	background: #212832;
+	color: #e6edf3;
+	border-color: #3b4656;
+}
+#remote-app.remote-dark .notes-mode-btn.active {
+	background: #2980b9;
+	border-color: #3498db;
+	color: #ffffff;
+}
+#remote-app.remote-dark .notes-btn.primary {
+	background: #1f6feb;
+	border-color: #388bfd;
+	color: #ffffff;
+}
+#remote-app.remote-dark .notes-btn.danger {
+	color: #ff7b72;
+	border-color: #6e3630;
+}
+#remote-app.remote-dark .notes-stay-toggle,
+#remote-app.remote-dark .notes-font-label {
+	color: #c9d1d9;
+}
+#remote-app.remote-dark .notes-active-verse-bar {
+	background: #13283d;
+	border-bottom-color: #264d73;
+	color: #cde6ff;
+}
+#remote-app.remote-dark .notes-active-verse-ref {
+	color: #79c0ff;
+}
+#remote-app.remote-dark .notes-active-verse-text {
+	color: #d2e6fa;
+}
+#remote-app.remote-dark .notes-textarea,
+#remote-app.remote-dark .notes-reader {
+	background: #141920;
+	color: #edf2f7;
+	border-color: #2b3441;
+}
+#remote-app.remote-dark .notes-reader-empty {
+	color: #8b949e;
+}
+#remote-app.remote-dark .note-verse-chip {
+	background: #183450;
+	color: #79c0ff;
+	border-color: #388bfd;
+}
+#remote-app.remote-dark .note-verse-chip:hover {
+	background: #1f4469;
+}
+
+@media (max-width: 768px) {
+	.notes-toolbar-right {
+		margin-left: 0;
+		width: 100%;
+		justify-content: space-between;
+	}
+	.notes-active-verse-bar {
+		flex-direction: column;
+		align-items: stretch;
 	}
 }

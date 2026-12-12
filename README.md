@@ -1,134 +1,85 @@
-# 🕊️ MimbarCast
+# 🕊️ MimbarCast V2
 
-**MimbarCast** adalah aplikasi presentasi mimbar nirkabel lokal yang dirancang khusus untuk mempermudah pengkhotbah saat melayani di mimbar gereja. Aplikasi ini memungkinkan pengkhotbah memilih dan menampilkan ayat Alkitab secara instan, mencoret/menyorot ayat, serta menggambar ilustrasi cerita atau perumpamaan di papan tulis digital (whiteboard) langsung dari tablet/smartphone tanpa repot membuat slide PowerPoint terlebih dahulu.
+**MimbarCast V2** adalah aplikasi presentasi mimbar nirkabel lokal (*100% offline*) yang dirancang khusus untuk membantu pengkhotbah dan pelayan firman di gereja. Pengkhotbah dapat menampilkan ayat Alkitab secara instan, menyorot atau mencoret tepat di atas teks ayat dengan akurasi 1:1, menggambar ilustrasi khotbah di papan tulis digital (Whiteboard multi-slide), hingga membaca **Catatan Khotbah pribadi** di tablet tanpa tampil ke layar jemaat.
 
-Aplikasi ini dioptimalkan khusus agar berjalan sangat ringan, responsif, dan hemat daya di **laptop spesifikasi standar / low-spec** (seperti laptop RedmiBook Intel Core i3 Generasi ke-10 tanpa discrete GPU) dan dapat berjalan **100% offline tanpa koneksi internet**.
-
----
-
-## ✨ Fitur Utama
-
-### 1. 📖 Alkitab Digital Cepat & Sinkron
-- **Akses Instan PL & PB**: Seluruh 66 Kitab Perjanjian Lama dan Perjanjian Baru (Terjemahan Baru) disimpan secara lokal di memori server.
-- **Pencarian Cepat Firman**: Cari ayat berdasarkan kata kunci (misal: "kasih", "gembala", "iman") dalam hitungan milidetik.
-- **Sorot Ayat (Highlight)**: Sentuh salah satu ayat di tablet, maka ayat tersebut di layar proyektor akan otomatis membesar, diberi latar emas, dan digulir ke tengah layar.
-- **Auto-Scroll Mulus**: Menggulir layar di tablet akan menyinkronkan posisi teks di layar proyektor.
-
-### 2. ✏️ Anotasi Langsung di Atas Teks Alkitab (Overlay Mode)
-- Coret atau sorot kata-kata penting langsung di atas ayat yang sedang diproyeksikan.
-- Dilengkapi alat **Pen** dan **Stabilo (Highlighter)** semi-transparan dengan pilihan warna kontras (Kuning, Merah, Hijau).
-- Tombol **Bersihkan Coretan** untuk menghapus coretan dalam 1 klik tanpa merusak teks Alkitab.
-
-### 3. 🎨 Whiteboard Khotbah Multi-Slide
-- **Sistem Multi-Slide (Lembar Bertingkat)**:
-  - Tekan `➕ Lembar Baru` untuk membuka halaman gambar berikutnya (Lembar 1, 2, 3, dst.).
-  - Coretan atau ilustrasi cerita sebelumnya tersimpan aman dan bisa dibuka kembali dengan tombol navigasi `◀` dan `▶`.
-- **Tema Papan Tulis**:
-  - Pilihan **Papan Hitam (Blackboard)** dan **Papan Putih (Whiteboard)**. Papan hitam sangat dianjurkan untuk proyektor gereja agar tampilan teks/garis cerah (putih, kuning, neon) terlihat elegan dan tidak menyilaukan mata jemaat.
-- **Tulis Poin Khotbah (Teks)**:
-  - Tambahkan teks judul atau poin khotbah sederhana langsung ke kanvas tanpa perlu aplikasi presentasi lain.
-
-### 4. 🛠️ Alat Gambar & Visual Interaktif
-- **🔴 Laser Pointer Instan**: Menunjuk bagian tertentu di proyektor dengan titik laser terang yang otomatis hilang begitu jari diangkat (tanpa mengotori kanvas).
-- **🖍️ Stabilo Transparan**: Menyorot bagan atau sketsa dengan warna semi-transparan.
-- **🔷 Bentuk Cepat (Shapes)**: Buat panah (➡️), garis lurus (➖), kotak (⬜), dan lingkaran (⭕) secara rapi untuk membuat bagan khotbah.
-- **🎨 Palet Warna Cepat**: Tombol bulat warna siap pakai berukuran besar (Putih, Kuning, Merah, Biru, Hijau, Hitam) yang sangat mudah ditekan di layar sentuh tablet.
-- **Ketebalan Garis Cepat**: Pilihan ukuran garis Tipis (3px), Sedang (7px), dan Tebal (16px).
-- **Undo / Redo Lengkap**: Mencegah kesalahan gambar dengan riwayat langkah hingga 50 kali.
-
-### 5. 📋 Fitur Pendukung Khotbah (Sermon Assistant)
-- **⭐ Daftar Ayat Khotbah (Playlist / Bookmark)**:
-  - Sebelum ibadah dimulai, siapkan dan simpan ayat-ayat yang akan dikhotbahkan dengan menekan tombol `⭐ Simpan`.
-  - Saat khotbah di mimbar, buka menu `⭐ Khotbah` dan cukup tap nama ayat untuk langsung memproyeksikannya tanpa perlu mencari ulang kitab dan pasalnya.
-- **⬛ Tombol Blackout (Layar Hitam)**:
-  - 1 sentuhan untuk memadamkan/menghitamkan layar proyektor seketika saat pengkhotbah ingin seluruh perhatian jemaat tertuju ke mimbar. Tekan kembali untuk menyalakan layar seperti semula.
+Aplikasi ini dioptimalkan agar sangat ringan, hemat RAM, dan stabil di **laptop spesifikasi standar / low-spec** (seperti Intel Core i3 Generasi ke-10 tanpa GPU diskrit), tanpa bundler berat atau ketergantungan internet.
 
 ---
 
-## 🖥️ Kebutuhan Sistem
+## ✨ Fitur Utama (V2)
 
-- **Laptop Display (Proyektor)**:
-  - OS: Windows 10 / 11
-  - Prosesor: Intel Core i3 Generasi ke-10 atau setara (sangat ringan, tidak memerlukan kartu grafis/GPU diskrit)
-  - Browser: Google Chrome, Microsoft Edge, atau Mozilla Firefox
-  - Runtime: [Node.js](https://nodejs.org/) (versi 16 atau yang lebih baru)
-- **Perangkat Pengendali (Remote Mimbar)**:
-  - Tablet (iPad, Android Tablet, atau tablet Windows) atau Smartphone dengan browser modern.
+### 1. 📖 Alkitab Digital Cepat, Ringan, & Smart Quick Jump
+- **66 Kitab Terjemahan Baru (TB) Offline**: Disajikan ringan per-kitab/pasal (`GET /api/alkitab/books`, `/api/alkitab/chapter`) sehingga pembukaan di tablet sangat cepat dan hemat bandwidth lokal.
+- **Lompat Cepat Referensi Ayat (Smart Quick Jump)**: Ketik langsung referensi di kolom pencarian (contoh: `Yoh 3:16`, `Mazmur 23:1-3`, `1 Kor 13:4`, `1Kor 13:4-7`, `Kej 1`, `Fil 4:13`) lalu tekan `Enter` untuk langsung melompat, menyorot, dan memproyeksikan ayat tanpa membuka modal.
+- **Pencarian Kata Server-Side**: Jika input bukan referensi ayat (misalnya `kasih`, `gembala`), sistem otomatis mencari seluruh ayat di RAM server dalam hitungan milidetik.
+- **Kontrol Ukuran Font Proyektor (`A-` / `A+`) & Mode Fokus 1 Ayat**: Atur ukuran teks proyektor (`28px`–`76px`) langsung dari Display maupun Remote, serta aktifkan **Mode Fokus 1 Ayat** (`🎯`) untuk menampilkan 1 ayat tersorot dalam kartu besar yang mudah dibaca jemaat.
 
----
+### 2. ✏️ Layar Coret Alkitab 1:1 (Virtual Stage & Vektor Live)
+- **Sinkronisasi Presisi 1:1**: Tampilan pratinjau di tablet dan layar proyektor menggunakan panggung virtual logis yang sama (`1280px` lebar logis + tinggi proporsional), sehingga coretan **Pen** atau **Stabilo** di atas kata tertentu mendarat tepat di posisi yang sama di proyektor.
+- **Vektor Mengikuti Scroll**: Coretan vektor tetap menempel pada ayat masing-masing ketika halaman ayat digulir, dilengkapi tombol **Undo** dan **Bersihkan** dengan dialog konfirmasi aman.
 
-## 🚀 Panduan Instalasi Pertama Kali
+### 3. 📝 Catatan Khotbah Pribadi Tablet (Remote-Only)
+- **Eksklusif di Tablet**: Tersedia tab `📝 Catatan` yang **tidak pernah** dikirim atau ditampilkan ke layar proyektor jemaat.
+- **Multi-Catatan & Auto-Save**: Buat, ubah judul, atau hapus beberapa catatan khotbah; tersinkron otomatis ke server dan tersimpan di `data/session-state.json`.
+- **Mode Baca Mimbar (`📖 Mode Baca Mimbar`)**: Mengubah teks catatan menjadi tampilan baca yang nyaman dengan deteksi referensi ayat otomatis menjadi chip interaktif (misal `Yoh 3:16`). Ketuk chip untuk memproyeksikan ayat seketika—bisa tetap berada di tab Catatan dengan banner pratinjau ayat aktif atau langsung berpindah ke tab Alkitab.
 
-1. Pastikan **Node.js** sudah terinstal di laptop. Jika belum, download dan install dari [nodejs.org](https://nodejs.org/).
-2. Buka folder project ini di terminal (PowerShell / Command Prompt):
-   ```powershell
-   npm install
-   ```
+### 4. 🎨 Whiteboard Khotbah Multi-Slide
+- **Multi-Slide Ringan & Undo/Redo Per-Slide**: Tambah lembar baru (`➕`), berpindah antar lembar (`◀` / `▶`), dengan riwayat Undo/Redo masing-masing per slide.
+- **Alat Lengkap**: Pilihan Pen, Stabilo semi-transparan, Laser Pointer instan, Bentuk Cepat (Panah grup terpadu, Garis, Kotak, Lingkaran), Teks poin khotbah, Penghapus, serta Pinch-Zoom & Pan 2 jari pada layar sentuh tablet.
+- **Tema Papan**: Papan Hitam (*Blackboard*) atau Papan Putih (*Whiteboard*).
 
----
-
-## 📶 Panduan Konfigurasi Jaringan (100% Offline)
-
-Aplikasi ini **tidak membutuhkan kuota internet**. Laptop dan tablet hanya perlu berada dalam satu jaringan lokal yang sama. Ada 2 cara paling mudah:
-
-### Opsi A: Menggunakan Mobile Hotspot dari Laptop Windows (Direkomendasikan)
-1. Di laptop Windows, buka **Settings** > **Network & Internet** > **Mobile Hotspot**.
-2. Nyalakan **Mobile Hotspot** *(dapat dinyalakan meskipun laptop tidak terhubung internet)*.
-3. Hubungkan tablet/HP ke nama Wi-Fi hotspot laptop tersebut.
-
-### Opsi B: Menggunakan Hotspot dari HP / Modem Mifi Pribadi
-1. Nyalakan Hotspot Pribadi di smartphone Anda.
-2. Hubungkan laptop dan tablet ke hotspot HP yang sama.
+### 5. 🛡️ Keandalan Ibadah & UX Mimbar
+- **Persistensi & Auto-Resync Penuh**: Seluruh sesi (ayat aktif, blackout, bookmark, ukuran font proyektor, fokus ayat, coretan vektor, slide whiteboard, dan catatan khotbah) disimpan secara atomik di `data/session-state.json` dan dipulihkan otomatis saat laptop restart atau tablet terputus/refresh (tanpa menimpa layar aktif).
+- **Dark Mode Remote**: Tombol `🌙 Gelap` / `☀️ Terang` di header tablet untuk kenyamanan mata pengkhotbah di ruang ibadah redup.
+- **Modal & Toast In-App**: Seluruh input teks dan konfirmasi penghapusan memakai modal/toast in-app non-blocking (tanpa `alert`/`prompt`/`confirm` bawaan browser).
+- **Deteksi IP LAN/Hotspot Cerdas & Auto-Hide Kontrol**: Memprioritaskan IP Wi-Fi/Hotspot asli (mengabaikan adapter virtual) untuk QR Code, serta kontrol kanan atas proyektor otomatis bersembunyi setelah 4 detik idle.
 
 ---
 
-## 🎮 Cara Menjalankan MimbarCast
+## 🏗️ Arsitektur Ringkas
 
-### Cara 1: Menggunakan File Peluncur Cepat (1-Klik)
-Cukup double-click file **`start-mimbarcast.bat`** yang ada di folder utama project.
-- Script ini akan otomatis menjalankan server dan membuka browser proyektor di [http://localhost:3000](http://localhost:3000).
+- **Backend**: Node.js + Express 5 + Socket.IO (`server.js`).
+- **Frontend Proyektor (Display)**: `public/index.html` + `public/js/main.js` (DOM aman tanpa HTML injection, antrean latest-wins `canvas-sync`).
+- **Frontend Remote (Tablet)**: `public/remote.html` menggunakan native **ES Modules** tanpa bundler di `public/js/remote/`:
+  - `app.js` — Inisialisasi & koordinasi antar modul
+  - `state.js` — Shared state & konstanta UI
+  - `socket.js` — Koneksi Socket.IO & indikator status koneksi
+  - `ui.js` — Navigasi tab, Dark Mode, Blackout, toast & modal in-app
+  - `bibleMirror.js` — Overlay Layar Coret Alkitab 1:1 & vektor live
+  - `alkitab.js` — API Alkitab per-pasal, Smart Quick Jump, pencarian, bookmark, fokus & font proyektor
+  - `whiteboard.js` — Fabric.js canvas, multi-slide, per-slide history, laser, pinch-zoom
+  - `notes.js` — Panel Catatan Khotbah pribadi, Mode Baca Mimbar, & deteksi chip ayat
 
-### Cara 2: Melalui Terminal / Command Prompt
+---
+
+## 🖥️ Kebutuhan Sistem & Instalasi
+
+- **Laptop Display**: Windows 10/11 (atau macOS/Linux), Node.js v18+ (disarankan LTS/v20+), browser modern (Chrome/Edge/Firefox).
+- **Tablet Remote**: Tablet Android/iPad atau smartphone dengan browser modern.
+
 ```powershell
-npm start
+npm install
 ```
-*(Atau `npm run dev` jika ingin mode auto-reload saat mengembangkan kode).*
 
 ---
 
-## 📱 Cara Menghubungkan Tablet Pengendali (Remote)
+## 🎮 Cara Menjalankan & Menguji
 
-1. Pastikan tablet sudah terhubung ke Wi-Fi / Hotspot yang sama dengan laptop.
-2. Di layar proyektor laptop ([http://localhost:3000](http://localhost:3000)), klik tombol biru **📱 QR Remote** di pojok kanan atas.
-3. Arahkan kamera tablet ke QR Code yang muncul di layar, lalu buka link tersebut.
-4. *(Alternatif manual)*: Anda juga bisa mengetikkan langsung alamat IP yang tertera di terminal, misalnya: `http://192.168.1.15:3000/remote.html`.
-5. Tablet sekarang menjadi pengendali penuh mimbar!
-
----
-
-## 💡 Tips & Trik Penggunaan Saat Ibadah
-
-| Situasi | Solusi MimbarCast |
-| :--- | :--- |
-| **Ingin jemaat fokus mendengarkan cerita tanpa terdistraksi layar** | Tekan tombol `⬛ Layar Hitam` di header tablet. Layar proyektor akan padam seketika. |
-| **Menjelaskan kata penting dalam ayat** | Klik `✏️ Coret Teks` di tab Alkitab, lalu gunakan stabilo kuning untuk menyorot kata tersebut. |
-| **Menggambar analogi atau perumpamaan cerita** | Buka tab `✏️ Whiteboard`, pilih warna kuning/putih, dan buat sketsa ilustrasi dengan pen atau bentuk cepat. |
-| **Ingin menggambar cerita baru tanpa menghapus sketsa lama** | Tekan `➕ Lembar Baru`. Anda sekarang memiliki kanvas bersih, dan bisa kembali ke lembar sebelumnya kapan saja. |
-| **Menunjuk bagian tertentu di layar tanpa meninggalkan coretan** | Pilih alat `🔴 Laser`. Sentuh dan geser jari Anda di tablet untuk menunjuk di layar proyektor. |
+- **1-Klik Launcher (Windows)**: Double-click **`start-mimbarcast.bat`** di folder root project. Script akan otomatis membersihkan cache port macet jika ada, memeriksa `npm install`, menyalakan server, dan membuka browser ke `http://localhost:3000` (atau sesuai `PORT`).
+- **Via Terminal**:
+  ```powershell
+  npm start
+  ```
+- **Pengujian End-to-End (E2E)**:
+  ```powershell
+  npm test
+  ```
+  Menjalankan `scripts/test-e2e.js` pada port uji terisolasi (`PORT=3099`) untuk memverifikasi seluruh API Alkitab, Quick Jump, Socket.IO real-time sync, persistensi disk, restart recovery, isolasi Catatan Khotbah, sintaks ES Modules, dan kontrak UI.
 
 ---
 
-## 🔧 Pemecahan Masalah (Troubleshooting)
+## 📱 Menghubungkan Tablet (100% Offline)
 
-1. **Tablet tidak bisa membuka halaman remote (Connection Timed Out):**
-   - Pastikan laptop dan tablet berada di jaringan Wi-Fi/Hotspot yang sama.
-   - Periksa Windows Firewall: buka *Windows Defender Firewall* > *Allow an app through Windows Firewall*, pastikan `Node.js JavaScript Runtime` diizinkan untuk jaringan *Private* dan *Public*.
-2. **Tulisan di proyektor terpotong:**
-   - Tekan tombol `F11` pada keyboard laptop untuk mengaktifkan mode Full Screen (Layar Penuh) browser.
-3. **Database Alkitab tidak muncul:**
-   - Pastikan file `data/alkitab-tb.json` berada di dalam folder `data/`.
-
----
-
-## 📄 Lisensi
-Dibuat dengan penuh dedikasi untuk mendukung pelayanan firman dan mimbar gereja. Bebas digunakan dan dikembangkan lebih lanjut.
+1. Nyalakan **Mobile Hotspot** di laptop Windows (atau hubungkan laptop & tablet ke router/Wi-Fi gereja yang sama).
+2. Di layar proyektor laptop, arahkan mouse ke kanan atas dan klik **📱 QR Remote**.
+3. Pindai QR Code dari tablet/HP (atau buka alamat IP LAN yang tercetak di terminal, misal `http://192.168.137.1:3000/remote.html`).
