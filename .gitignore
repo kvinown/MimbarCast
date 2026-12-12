@@ -4,3 +4,7 @@ node_modules/
 data/session-state.json
 data/session-state.json.tmp
 data/uploads/
+dist/*
+!dist/MimbarCast.exe
+runtime/
+

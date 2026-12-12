@@ -105,6 +105,7 @@ export function updateMirrorStageLayout() {
 	mirrorBibleStage.style.height = `${stageH}px`;
 	mirrorBibleStage.style.transform = `scale(${scale})`;
 	mirrorBibleStage.style.transformOrigin = "top left";
+	mirrorBibleStage.style.setProperty("--stage-font-size", `${remoteState.projectorFontSize}px`);
 	mirrorBibleStage.style.setProperty("--proj-font-size", `${remoteState.projectorFontSize}px`);
 	mirrorBibleStage.classList.toggle("stage-light", remoteState.projectorTheme === "light");
 
@@ -129,6 +130,7 @@ export function renderMirrorAlkitab() {
 	if (mirrorTitleEl) mirrorTitleEl.textContent = `Layar Coret 1:1 — ${title}`;
 
 	if (mirrorBibleStage) {
+		mirrorBibleStage.style.setProperty("--stage-font-size", `${remoteState.projectorFontSize}px`);
 		mirrorBibleStage.style.setProperty("--proj-font-size", `${remoteState.projectorFontSize}px`);
 		mirrorBibleStage.classList.toggle("stage-light", remoteState.projectorTheme === "light");
 	}
@@ -281,6 +283,7 @@ export function initBibleMirror(callbacks = {}) {
 		remoteState.isBibleMirrorOpen = true;
 		if (bibleMirrorOverlay) bibleMirrorOverlay.classList.remove("hidden");
 		setMirrorInteractionMode("draw");
+		updateMirrorStageLayout();
 		renderMirrorAlkitab();
 
 		requestAnimationFrame(() => {
@@ -297,6 +300,14 @@ export function initBibleMirror(callbacks = {}) {
 					}
 				}
 				redrawMirrorCanvas();
+			}
+			if (document.fonts && document.fonts.ready) {
+				document.fonts.ready.then(() => {
+					if (remoteState.isBibleMirrorOpen) {
+						updateMirrorStageLayout();
+						redrawMirrorCanvas();
+					}
+				});
 			}
 		});
 	};

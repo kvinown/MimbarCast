@@ -167,7 +167,7 @@ function fetchHttp(urlPath) {
 			.get(`${BASE_URL}${urlPath}`, (res) => {
 				let data = "";
 				res.on("data", (chunk) => (data += chunk));
-				res.on("end", () => resolve({ status: res.statusCode, data }));
+				res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, data }));
 			})
 			.on("error", reject);
 	});
@@ -291,6 +291,7 @@ async function runTests() {
 
 		const indexRes = await fetchHttp("/");
 		assert.strictEqual(indexRes.status, 200);
+		assert.ok(String(indexRes.headers["cache-control"] || "").includes("no-store"), "index.html harus memakai Cache-Control: no-store");
 		assert.ok(indexRes.data.includes("display-conn-status"), "index.html harus punya #display-conn-status");
 		assert.ok(indexRes.data.includes("blackout-overlay"), "index.html harus punya #blackout-overlay");
 		assert.ok(indexRes.data.includes("btn-proj-font-minus"), "index.html harus punya #btn-proj-font-minus");
@@ -304,12 +305,32 @@ async function runTests() {
 
 		const pdfJsRes = await fetchHttp("/vendor/pdfjs/pdf.min.js");
 		assert.strictEqual(pdfJsRes.status, 200);
+		assert.ok(!String(pdfJsRes.headers["cache-control"] || "").includes("no-store"), "/vendor/pdfjs/pdf.min.js harus boleh di-cache");
 		const pdfWorkerRes = await fetchHttp("/vendor/pdfjs/pdf.worker.min.js");
 		assert.strictEqual(pdfWorkerRes.status, 200);
 		console.log("  ✅ PDF.js & worker tersedia 100% lokal di /vendor/pdfjs/");
 
+		const font400Res = await fetchHttp("/fonts/mimbarcast-sans-400.woff2");
+		assert.strictEqual(font400Res.status, 200);
+		assert.ok(!String(font400Res.headers["cache-control"] || "").includes("no-store"), "Font .woff2 harus boleh di-cache");
+		assert.ok(font400Res.data.length > 5000, "Font 400 .woff2 tidak boleh kosong");
+		const font700Res = await fetchHttp("/fonts/mimbarcast-sans-700.woff2");
+		assert.strictEqual(font700Res.status, 200);
+		assert.ok(font700Res.data.length > 5000, "Font 700 .woff2 tidak boleh kosong");
+		console.log("  ✅ Font lokal MimbarCastSans (400 & 700 .woff2) tersedia 100% offline");
+
 		const remoteRes = await fetchHttp("/remote.html");
 		assert.strictEqual(remoteRes.status, 200);
+		assert.ok(String(remoteRes.headers["cache-control"] || "").includes("no-store"), "remote.html harus memakai Cache-Control: no-store");
+		const cssHeaderRes = await fetchHttp("/css/style.css");
+		assert.strictEqual(cssHeaderRes.status, 200);
+		assert.ok(String(cssHeaderRes.headers["cache-control"] || "").includes("no-store"), "/css/style.css harus memakai Cache-Control: no-store");
+		const mainJsHeaderRes = await fetchHttp("/js/main.js");
+		assert.strictEqual(mainJsHeaderRes.status, 200);
+		assert.ok(String(mainJsHeaderRes.headers["cache-control"] || "").includes("no-store"), "/js/main.js harus memakai Cache-Control: no-store");
+		const appJsHeaderRes = await fetchHttp("/js/remote/app.js");
+		assert.strictEqual(appJsHeaderRes.status, 200);
+		assert.ok(String(appJsHeaderRes.headers["cache-control"] || "").includes("no-store"), "/js/remote/app.js harus memakai Cache-Control: no-store");
 		assert.ok(remoteRes.data.includes("connection-status"), "remote.html harus punya #connection-status");
 		assert.ok(remoteRes.data.includes("slide-indicator"), "remote.html harus punya #slide-indicator");
 		assert.ok(remoteRes.data.includes("btn-toggle-focus-mode"), "remote.html harus punya #btn-toggle-focus-mode");
@@ -975,6 +996,99 @@ async function runTests() {
 		console.log("  ✅ Upload (Img/Duplicate/PDF/DOCX/XLSX cap 500/PPTX), Anti-Bocor, Laser, Restart, & Hapus Aktif OK");
 
 		// --------------------------------------------------
+		// 13C. Regression Test Bug 2: 3 Bookmark Berbeda Tetap Unik Setelah Restart + Aktif Highlight
+		// --------------------------------------------------
+		console.log("\n[13C/15] Regression Test Bug 2: 3 Bookmark (Matius 19:30, Yohanes 15:5, 1 Yohanes 2:6) Setelah Restart...");
+		const regBookmarks = [
+			{ title: "Matius 19:30", preview: "Tetapi banyak orang yang terdahulu...", kitab: "Matius", pasal: 19, ayat: 30, isPL: false },
+			{ title: "Yohanes 15:5", preview: "Akulah pokok anggur...", kitab: "Yohanes", pasal: 15, ayat: 5, isPL: false },
+			{ title: "1 Yohanes 2:6", preview: "Barangsiapa mengatakan...", kitab: "1 Yohanes", pasal: 2, ayat: 6, isPL: false },
+		];
+		const regRem = (await connectAndCollectInit(["sync-state", "bookmarks-sync"])).sock;
+		socketsToClose.push(regRem);
+
+		const regBmAckP = new Promise((res) => regRem.once("bookmarks-sync", res));
+		regRem.emit("bookmarks-update", regBookmarks);
+		await regBmAckP;
+
+		const yoh2 = JSON.parse((await fetchHttp("/api/alkitab/chapter?kitab=1+Yohanes&pasal=2")).data);
+		const regScrP = new Promise((res) => afterMatRestart.sock.once("sync-state", res));
+		regRem.emit("change-screen", {
+			mode: "alkitab",
+			data: { title: "1 Yohanes 2", kitab: "1 Yohanes", pasal: 2, isPL: false, verses: yoh2.ayat },
+		});
+		await regScrP;
+
+		const regHl6P = new Promise((res) => afterMatRestart.sock.once("alkitab-highlight", res));
+		regRem.emit("alkitab-highlight", 6);
+		assert.strictEqual(await regHl6P, 6);
+
+		await wait(750);
+		socketsToClose.forEach((s) => s.disconnect());
+		socketsToClose.length = 0;
+		await stopServer(server4.proc);
+		server4 = null;
+
+		const diskAfterBm = JSON.parse(fs.readFileSync(SESSION_PATH, "utf-8"));
+		assert.strictEqual(diskAfterBm.alkitabState.highlightVerse, 6);
+		assert.deepStrictEqual(
+			diskAfterBm.sermonBookmarks.map((b) => [b.kitab, b.pasal, b.ayat]),
+			[
+				["Matius", 19, 30],
+				["Yohanes", 15, 5],
+				["1 Yohanes", 2, 6],
+			],
+			"Disk session-state harus tetap menjaga ayat 30, 5, dan 6 setelah restart"
+		);
+
+		// Simulasikan data bookmark format lama di disk (ayat string "30" dan ayat omitted hanya di title)
+		diskAfterBm.sermonBookmarks = [
+			{ title: "Matius 19:30", preview: "Tetapi banyak orang yang terdahulu...", kitab: "Matius", pasal: "19", ayat: "30", isPL: false },
+			{ title: "Yohanes 15:5", preview: "Akulah pokok anggur...", kitab: "Yohanes", pasal: 15, isPL: false },
+			{ title: "1 Yohanes 2:6", preview: "Barangsiapa mengatakan...", kitab: "1 Yohanes", pasal: 2, ayat: 6, isPL: false },
+		];
+		fs.writeFileSync(SESSION_PATH, JSON.stringify(diskAfterBm, null, 2), "utf-8");
+
+		server4 = await startServer(TEST_PORT);
+		const regDisp2 = await connectAndCollectInit(["sync-state", "bookmarks-sync", "alkitab-highlight"]);
+		socketsToClose.push(regDisp2.sock);
+		const regRem2 = await connectAndCollectInit(["sync-state", "bookmarks-sync", "alkitab-highlight"]);
+		socketsToClose.push(regRem2.sock);
+
+		assert.deepStrictEqual(
+			regRem2.received["bookmarks-sync"].map((b) => [b.kitab, b.pasal, b.ayat]),
+			[
+				["Matius", 19, 30],
+				["Yohanes", 15, 5],
+				["1 Yohanes", 2, 6],
+			],
+			"bookmarks-sync setelah restart harus mempertahankan & menormalisasi ayat [30, 5, 6]"
+		);
+		assert.strictEqual(regRem2.received["alkitab-highlight"], 6);
+
+		// Simulasikan menayangkan bookmark pertama (Matius 19:30) secara atomik lewat change-screen
+		const mat19 = JSON.parse((await fetchHttp("/api/alkitab/chapter?kitab=Matius&pasal=19")).data);
+		const matScrP = new Promise((res) => regDisp2.sock.once("sync-state", res));
+		const matHlP = new Promise((res) => regDisp2.sock.once("alkitab-highlight", res));
+		regRem2.sock.emit("change-screen", {
+			mode: "alkitab",
+			data: { title: "Matius 19", kitab: "Matius", pasal: 19, isPL: false, verses: mat19.ayat },
+			highlightVerse: 30,
+		});
+		const [matScr, matHl] = await Promise.all([matScrP, matHlP]);
+		assert.strictEqual(matScr.data.title, "Matius 19");
+		assert.strictEqual(matHl, 30, "change-screen atomik dengan highlightVerse: 30 harus langsung mengirim alkitab-highlight = 30");
+		await wait(700);
+		const diskAfterMat = JSON.parse(fs.readFileSync(SESSION_PATH, "utf-8"));
+		assert.strictEqual(diskAfterMat.alkitabState.highlightVerse, 30);
+		assert.strictEqual(diskAfterMat.currentScreenState.highlightVerse, undefined, "Format currentScreenState di session-state.json tidak boleh berubah");
+		assert.deepStrictEqual(
+			diskAfterMat.sermonBookmarks.map((b) => b.ayat),
+			[30, 5, 6]
+		);
+		console.log("  ✅ Regression Bug 2: bookmark lama/unik [30, 5, 6] & atomik change-screen Matius 19:30 OK");
+
+		// --------------------------------------------------
 		// 14. Verifikasi Statis Implementasi Kode Fase 2, 3, & 4 (ES Modules)
 		// --------------------------------------------------
 		console.log("\n[14/15] Verifikasi Statis Kode Fase 2, 3, & 4 (ES Modules + Isolasi Display)...");
@@ -1052,8 +1166,12 @@ async function runTests() {
 		assert.ok(styleCssSource.includes(".note-verse-chip") && styleCssSource.includes("#tab-notes"), "style.css harus punya styling panel Catatan Khotbah");
 		assert.ok(styleCssSource.includes("100dvh"), "style.css harus memakai 100dvh untuk layar mobile");
 		assert.ok(styleCssSource.includes("@media (max-width: 767px)"), "style.css harus punya media query khusus HP max-width: 767px");
+		assert.ok(styleCssSource.includes("@font-face") && styleCssSource.includes("MimbarCastSans"), "style.css harus mendeklarasikan font lokal MimbarCastSans");
+		assert.ok(styleCssSource.includes("text-size-adjust: 100%") && styleCssSource.includes("--stage-font-size"), "style.css harus menonaktifkan Android font boosting & memakai --stage-font-size");
+		assert.ok(styleCssSource.includes("scrollbar-width: none"), "style.css harus menyembunyikan scrollbar di stage ayat proyektor & mirror");
+		assert.ok(combinedRemoteModules.includes("remoteState.pendingServerHighlight = null"), "alkitab.js harus mengonsumsi/menghapus pendingServerHighlight setelah diterapkan");
 		assert.ok(remoteRes.data.includes("wb-mobile-dock") && remoteRes.data.includes("btn-mobile-bible-picker"), "remote.html harus punya bottom dock Whiteboard & pemilih Alkitab mobile");
-		console.log("  ✅ Seluruh kontrak statis Fase 2-4 + Materi + Mobile HP, ES Modules (9 file), & isolasi Display terverifikasi");
+		console.log("  ✅ Seluruh kontrak statis Fase 2-4 + Materi + Mobile HP + Virtual Stage Font, ES Modules (9 file), & isolasi Display terverifikasi");
 
 		// --------------------------------------------------
 		// 15. Ringkasan Akhir

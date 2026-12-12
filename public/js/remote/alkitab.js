@@ -52,12 +52,19 @@ export function applyScrollLocally(percent) {
 	}, 60);
 }
 
-export function sendAlkitabToProjector() {
+export function sendAlkitabToProjector(explicitHighlight = undefined) {
 	if (!remoteState.currentKitabObj || !remoteState.currentPasalObj) return;
 	const { btnPL } = getAlkitabEls();
 
+	remoteState.pendingServerHighlight = null;
+	remoteState.pendingServerScroll = 0;
+
+	const rawHl = explicitHighlight !== undefined ? explicitHighlight : remoteState.currentHighlightedVerse;
+	const parsedHl = rawHl !== null && rawHl !== undefined && String(rawHl).trim() !== "" ? Number(rawHl) : null;
+	const targetHighlight = Number.isInteger(parsedHl) && parsedHl >= 1 ? parsedHl : null;
+
 	const title = `${remoteState.currentKitabObj.nama} ${remoteState.currentPasalObj.nomor}`;
-	const payload = {
+	const screenState = {
 		mode: "alkitab",
 		data: {
 			title,
@@ -71,9 +78,11 @@ export function sendAlkitabToProjector() {
 		},
 	};
 
-	remoteState.pendingServerScreenState = payload;
-	socket.emit("change-screen", payload);
-	socket.emit("alkitab-highlight", remoteState.currentHighlightedVerse);
+	remoteState.pendingServerScreenState = screenState;
+	socket.emit("change-screen", {
+		...screenState,
+		highlightVerse: targetHighlight,
+	});
 }
 
 function applyHighlightLocally(verseNum, verseEndNum = null) {
@@ -223,6 +232,7 @@ async function selectChapter(pasalNum, options = {}) {
 				row.appendChild(textDiv);
 
 				row.onclick = () => {
+					remoteState.pendingServerHighlight = null;
 					document.querySelectorAll(".verse-row").forEach((el) => el.classList.remove("highlighted"));
 					if (remoteState.currentHighlightedVerse === ayat.nomor) {
 						remoteState.currentHighlightedVerse = null;
@@ -257,6 +267,8 @@ async function selectChapter(pasalNum, options = {}) {
 		}
 
 		if (emit && (forceEmit || remoteState.currentTab === "alkitab")) {
+			remoteState.pendingServerHighlight = null;
+			remoteState.pendingServerScroll = 0;
 			sendAlkitabToProjector();
 			clearBibleOverlay({ emit: true });
 		} else {
@@ -321,6 +333,9 @@ export async function jumpToBibleReference(rawRef, options = {}) {
 	const targetVerse = typeof data.targetVerse === "number" ? data.targetVerse : null;
 	const targetVerseEnd = typeof data.targetVerseEnd === "number" ? data.targetVerseEnd : null;
 
+	remoteState.pendingServerHighlight = null;
+	remoteState.pendingServerScroll = 0;
+
 	if (targetVerse !== null) {
 		applyHighlightLocally(targetVerse, targetVerseEnd);
 		socket.emit("alkitab-highlight", targetVerse);
@@ -363,6 +378,7 @@ function updateRemoteProjectorFontUI(size) {
 		: 44;
 	if (remoteProjFontLabel) remoteProjFontLabel.textContent = String(remoteState.projectorFontSize);
 	if (mirrorBibleStage) {
+		mirrorBibleStage.style.setProperty("--stage-font-size", `${remoteState.projectorFontSize}px`);
 		mirrorBibleStage.style.setProperty("--proj-font-size", `${remoteState.projectorFontSize}px`);
 	}
 	if (remoteState.isBibleMirrorOpen) {
@@ -477,10 +493,14 @@ async function applyServerScreenState(state) {
 		}
 
 		if (remoteState.pendingServerHighlight !== null) {
-			applyHighlightLocally(remoteState.pendingServerHighlight);
+			const pendingHl = remoteState.pendingServerHighlight;
+			remoteState.pendingServerHighlight = null;
+			applyHighlightLocally(pendingHl);
 		}
 		if (remoteState.pendingServerScroll > 0) {
-			applyScrollLocally(remoteState.pendingServerScroll);
+			const pendingSc = remoteState.pendingServerScroll;
+			remoteState.pendingServerScroll = 0;
+			applyScrollLocally(pendingSc);
 		}
 	}
 }
@@ -525,21 +545,68 @@ function renderBookmarksList() {
 		showBtn.textContent = "🚀 Tampilkan";
 		showBtn.onclick = async () => {
 			if (bookmarksModal) bookmarksModal.classList.remove("active");
+			remoteState.pendingServerHighlight = null;
+			remoteState.pendingServerScroll = 0;
 			switchTab("alkitab", { emit: false });
 
-			const dbTarget = bm.isPL ? remoteState.dbPL : remoteState.dbPB;
-			await switchTestament(!!bm.isPL, { emit: false, autoSelectFirst: false });
+			const rawTitle = typeof bm.title === "string" ? bm.title.trim() : "";
+			const titleMatch = rawTitle.match(/^(.*?)\s+(\d+)(?::(\d+))?(?:-\d+)?$/);
+			const fallbackKitab = titleMatch ? titleMatch[1].trim() : "";
+			const fallbackPasal = titleMatch ? Number(titleMatch[2]) : null;
+			const fallbackAyat = titleMatch && titleMatch[3] ? Number(titleMatch[3]) : null;
 
-			const targetKitab = dbTarget.find((k) => k.nama === bm.kitab);
-			if (targetKitab) {
+			const targetKitabName =
+				typeof bm.kitab === "string" && bm.kitab.trim() ? bm.kitab.trim() : fallbackKitab;
+			const rawPasal =
+				bm.pasal !== null && bm.pasal !== undefined && String(bm.pasal).trim() !== ""
+					? Number(bm.pasal)
+					: null;
+			const bmPasal = Number.isInteger(rawPasal) && rawPasal >= 1 ? rawPasal : fallbackPasal;
+
+			const rawAyat =
+				bm.ayat !== null && bm.ayat !== undefined && String(bm.ayat).trim() !== ""
+					? Number(bm.ayat)
+					: null;
+			const bmAyat =
+				Number.isInteger(rawAyat) && rawAyat >= 1
+					? rawAyat
+					: Number.isInteger(fallbackAyat) && fallbackAyat >= 1
+						? fallbackAyat
+						: null;
+
+			let resolvedIsPL = !!bm.isPL;
+			let targetKitab = (resolvedIsPL ? remoteState.dbPL : remoteState.dbPB).find(
+				(k) => k.nama === targetKitabName
+			);
+			if (!targetKitab && targetKitabName) {
+				const plMatch = remoteState.dbPL.find((k) => k.nama === targetKitabName);
+				const pbMatch = remoteState.dbPB.find((k) => k.nama === targetKitabName);
+				if (plMatch) {
+					resolvedIsPL = true;
+					targetKitab = plMatch;
+				} else if (pbMatch) {
+					resolvedIsPL = false;
+					targetKitab = pbMatch;
+				}
+			}
+
+			if (targetKitab && Number.isInteger(bmPasal) && bmPasal >= 1) {
+				await switchTestament(resolvedIsPL, { emit: false, autoSelectFirst: false });
 				await selectBook(targetKitab, { emit: false, autoSelectChapter: false });
-				const hasPasal = Array.isArray(targetKitab.pasalNumbers) && targetKitab.pasalNumbers.includes(bm.pasal);
+				const hasPasal =
+					Array.isArray(targetKitab.pasalNumbers) && targetKitab.pasalNumbers.includes(bmPasal);
 				if (hasPasal) {
-					await selectChapter(bm.pasal, { emit: true });
-					if (bm.ayat) {
-						const row = document.getElementById(`verse-${bm.ayat}`);
-						if (row) row.click();
+					await selectChapter(bmPasal, { emit: false });
+					applyHighlightLocally(bmAyat);
+					if (bmAyat !== null) {
+						const { versesDisplay } = getAlkitabEls();
+						const targetRow = document.getElementById(`verse-${bmAyat}`);
+						if (versesDisplay && targetRow) {
+							versesDisplay.scrollTop = Math.max(0, targetRow.offsetTop - versesDisplay.offsetTop - 20);
+						}
 					}
+					sendAlkitabToProjector(bmAyat);
+					clearBibleOverlay({ emit: true });
 				}
 			}
 		};
@@ -801,7 +868,11 @@ export function initAlkitab() {
 
 			let title = `${remoteState.currentKitabObj.nama} ${remoteState.currentPasalObj.nomor}`;
 			let preview = "";
-			const ayatNum = remoteState.currentHighlightedVerse;
+			const ayatNum =
+				typeof remoteState.currentHighlightedVerse === "number"
+					? remoteState.currentHighlightedVerse
+					: null;
+			const pasalNum = Number(remoteState.currentPasalObj.nomor);
 
 			if (ayatNum) {
 				title += `:${ayatNum}`;
@@ -817,7 +888,7 @@ export function initAlkitab() {
 					title,
 					preview,
 					kitab: remoteState.currentKitabObj.nama,
-					pasal: remoteState.currentPasalObj.nomor,
+					pasal: pasalNum,
 					ayat: ayatNum,
 					isPL: btnPL ? btnPL.classList.contains("active") : true,
 				});
@@ -928,7 +999,7 @@ export function initAlkitab() {
 	}
 
 	socket.on("bookmarks-sync", (list) => {
-		remoteState.sermonBookmarks = list || [];
+		remoteState.sermonBookmarks = Array.isArray(list) ? list.map((b) => ({ ...b })) : [];
 		updateBookmarkBadge();
 		if (bookmarksModal && bookmarksModal.classList.contains("active")) {
 			renderBookmarksList();
@@ -938,13 +1009,23 @@ export function initAlkitab() {
 	socket.on("alkitab-focus-sync", (active) => updateFocusModeUI(active));
 	socket.on("sync-state", (state) => applyServerScreenState(state));
 	socket.on("alkitab-highlight", (verseNum) => {
-		remoteState.pendingServerHighlight = typeof verseNum === "number" ? verseNum : null;
-		if (remoteState.bibleLoaded) applyHighlightLocally(remoteState.pendingServerHighlight);
+		const normalized = typeof verseNum === "number" ? verseNum : null;
+		if (remoteState.bibleLoaded) {
+			remoteState.pendingServerHighlight = null;
+			applyHighlightLocally(normalized);
+		} else {
+			remoteState.pendingServerHighlight = normalized;
+		}
 	});
 	socket.on("alkitab-scroll", (percent) => {
 		const num = Number(percent);
-		remoteState.pendingServerScroll = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
-		if (remoteState.bibleLoaded) applyScrollLocally(remoteState.pendingServerScroll);
+		const normalized = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
+		if (remoteState.bibleLoaded) {
+			remoteState.pendingServerScroll = 0;
+			applyScrollLocally(normalized);
+		} else {
+			remoteState.pendingServerScroll = normalized;
+		}
 	});
 
 	updateRemoteProjectorFontUI(remoteState.projectorFontSize);

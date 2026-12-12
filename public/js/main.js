@@ -115,6 +115,7 @@ function applyProjectorFontSize(size) {
 	const num = Math.round(Number(size));
 	projectorFontSize = Number.isFinite(num) ? Math.max(PROJECTOR_FONT_MIN, Math.min(PROJECTOR_FONT_MAX, num)) : 44;
 	if (bibleStage) {
+		bibleStage.style.setProperty("--stage-font-size", `${projectorFontSize}px`);
 		bibleStage.style.setProperty("--proj-font-size", `${projectorFontSize}px`);
 	}
 	if (projFontLabel) {
@@ -1374,3 +1375,9 @@ socket.on("material-deleted", ({ id }) => {
 // Inisialisasi awal
 applyProjectorFontSize(projectorFontSize);
 updateBibleStageScale(false);
+if (document.fonts && document.fonts.ready) {
+	document.fonts.ready.then(() => {
+		updateBibleStageScale(false);
+		redrawBibleOverlay();
+	});
+}

@@ -4,21 +4,47 @@ const { Server } = require("socket.io");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+const { exec } = require("child_process");
 const multer = require("multer");
 const materials = require("./lib/materials");
 
+const IS_PKG = Boolean(process.pkg);
+const ASSET_ROOT = __dirname;
+const RUNTIME_DATA_ROOT = IS_PKG ? path.dirname(process.execPath) : __dirname;
+const RUNTIME_DATA_DIR = path.join(RUNTIME_DATA_ROOT, "data");
+
+fs.mkdirSync(RUNTIME_DATA_DIR, { recursive: true });
 materials.ensureUploadsDir();
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.use(express.static(path.join(__dirname, "public")));
+app.use(
+	express.static(path.join(ASSET_ROOT, "public"), {
+		setHeaders(res, filePath) {
+			const normalizedPath = filePath.replace(/\\/g, "/").toLowerCase();
+			const isFont = normalizedPath.endsWith(".woff2") || normalizedPath.includes("/fonts/");
+			const isPdfJsVendor = normalizedPath.includes("/vendor/pdfjs/");
+			if (isFont || isPdfJsVendor) {
+				res.setHeader("Cache-Control", "public, max-age=604800");
+				return;
+			}
+			if (
+				normalizedPath.endsWith(".html") ||
+				normalizedPath.endsWith(".css") ||
+				normalizedPath.endsWith(".js")
+			) {
+				res.setHeader("Cache-Control", "no-store");
+			}
+		},
+	})
+);
 
 // ==========================================
 // 1. DATABASE ALKITAB (IN-MEMORY + SAFE ERROR)
 // ==========================================
-const alkitabPath = path.join(__dirname, "data", "alkitab-tb.json");
+const alkitabPath = path.join(ASSET_ROOT, "data", "alkitab-tb.json");
 let alkitabData = {};
 let alkitabBooksMeta = { versi: "Terjemahan Baru (TB)", perjanjian_lama: [], perjanjian_baru: [] };
 let alkitabLoaded = false;
@@ -502,8 +528,8 @@ app.delete("/api/materials/:id", (req, res) => {
 // ==========================================
 // 2. PERSISTENSI STATE SESI IBADAH (ATOMIC WRITE)
 // ==========================================
-const sessionStatePath = path.join(__dirname, "data", "session-state.json");
-const sessionStateTmpPath = path.join(__dirname, "data", "session-state.json.tmp");
+const sessionStatePath = path.join(RUNTIME_DATA_DIR, "session-state.json");
+const sessionStateTmpPath = path.join(RUNTIME_DATA_DIR, "session-state.json.tmp");
 const SAVE_DEBOUNCE_MS = 500;
 let saveTimer = null;
 
@@ -588,6 +614,62 @@ function sanitizeSermonNotes(raw) {
 			? raw.activeNoteId
 			: notes[0].id;
 	return { notes, activeNoteId };
+}
+
+function sanitizeBookmarks(rawList) {
+	if (!Array.isArray(rawList)) return [];
+	const cleaned = [];
+	for (const item of rawList) {
+		if (!item || typeof item !== "object") continue;
+
+		const rawTitle = typeof item.title === "string" ? item.title.trim() : "";
+		const titleMatch = rawTitle.match(/^(.*?)\s+(\d+)(?::(\d+))?(?:-\d+)?$/);
+		const titleKitab = titleMatch ? titleMatch[1].trim() : "";
+		const titlePasal = titleMatch ? Number(titleMatch[2]) : null;
+		const titleAyat = titleMatch && titleMatch[3] ? Number(titleMatch[3]) : null;
+
+		const rawKitab = typeof item.kitab === "string" ? item.kitab.trim() : "";
+		const kitab = rawKitab || titleKitab;
+
+		const rawPasal =
+			item.pasal !== null && item.pasal !== undefined && String(item.pasal).trim() !== ""
+				? Number(item.pasal)
+				: null;
+		const pasalNum = Number.isInteger(rawPasal) && rawPasal >= 1 ? rawPasal : titlePasal;
+		if (!kitab || !Number.isInteger(pasalNum) || pasalNum < 1) continue;
+
+		let ayat = null;
+		if (item.ayat !== null && item.ayat !== undefined && String(item.ayat).trim() !== "") {
+			const parsedAyat = Number(item.ayat);
+			if (Number.isInteger(parsedAyat) && parsedAyat >= 1) {
+				ayat = parsedAyat;
+			}
+		}
+		if (ayat === null && Number.isInteger(titleAyat) && titleAyat >= 1) {
+			ayat = titleAyat;
+		}
+
+		const fallbackTitle = `${kitab} ${pasalNum}${ayat !== null ? `:${ayat}` : ""}`;
+		const title = rawTitle || fallbackTitle;
+		const preview = typeof item.preview === "string" ? item.preview : "";
+
+		let isPL = Boolean(item.isPL);
+		if (typeof item.isPL !== "boolean" && alkitabLoaded && Array.isArray(alkitabData.perjanjian_lama)) {
+			isPL = alkitabData.perjanjian_lama.some(
+				(k) => k && typeof k.nama === "string" && k.nama.toLowerCase() === kitab.toLowerCase()
+			);
+		}
+
+		cleaned.push({
+			title,
+			preview,
+			kitab,
+			pasal: pasalNum,
+			ayat,
+			isPL,
+		});
+	}
+	return cleaned;
 }
 
 function createDefaultMaterialState() {
@@ -683,7 +765,7 @@ function sanitizeSessionState(raw) {
 	}
 
 	const isBlackout = typeof raw.isBlackout === "boolean" ? raw.isBlackout : def.isBlackout;
-	const sermonBookmarks = Array.isArray(raw.sermonBookmarks) ? raw.sermonBookmarks : def.sermonBookmarks;
+	const sermonBookmarks = sanitizeBookmarks(raw.sermonBookmarks);
 	const sermonNotes = sanitizeSermonNotes(raw.sermonNotes);
 
 	const rawAlkitab = raw.alkitabState && typeof raw.alkitabState === "object" ? raw.alkitabState : {};
@@ -931,12 +1013,31 @@ io.on("connection", (socket) => {
 	socket.on("change-screen", (newState) => {
 		if (!newState || typeof newState !== "object") return;
 
+		const hasTopHighlight = Object.prototype.hasOwnProperty.call(newState, "highlightVerse");
+		const hasDataHighlight = Boolean(
+			newState.data &&
+				typeof newState.data === "object" &&
+				Object.prototype.hasOwnProperty.call(newState.data, "highlightVerse")
+		);
+		const hasExplicitHighlight = hasTopHighlight || hasDataHighlight;
+		const rawHighlight = hasTopHighlight
+			? newState.highlightVerse
+			: hasDataHighlight
+				? newState.data.highlightVerse
+				: undefined;
+		const parsedHighlight =
+			rawHighlight !== null && rawHighlight !== undefined && String(rawHighlight).trim() !== ""
+				? Number(rawHighlight)
+				: null;
+		const normalizedHighlight =
+			Number.isInteger(parsedHighlight) && parsedHighlight >= 1 ? parsedHighlight : null;
+
 		if (newState.mode === "alkitab") {
 			const newTitle = newState.data && newState.data.title ? newState.data.title : null;
 			if (newTitle !== lastAlkitabTitle) {
 				sessionState.alkitabState = {
 					...sessionState.alkitabState,
-					highlightVerse: null,
+					highlightVerse: hasExplicitHighlight ? normalizedHighlight : null,
 					scrollPercent: 0,
 					scrollTop: 0,
 					overlayImage: null,
@@ -945,6 +1046,11 @@ io.on("connection", (socket) => {
 				lastAlkitabTitle = newTitle;
 				io.emit("bible-overlay-clear");
 				io.emit("bible-strokes-sync", []);
+			} else if (hasExplicitHighlight) {
+				sessionState.alkitabState = {
+					...sessionState.alkitabState,
+					highlightVerse: normalizedHighlight,
+				};
 			}
 		}
 
@@ -953,8 +1059,19 @@ io.on("connection", (socket) => {
 			io.emit("material-state-sync", sessionState.materialState);
 		}
 
-		sessionState.currentScreenState = newState;
+		let cleanData = newState.data !== undefined ? newState.data : null;
+		if (hasDataHighlight && cleanData && typeof cleanData === "object") {
+			cleanData = { ...cleanData };
+			delete cleanData.highlightVerse;
+		}
+		sessionState.currentScreenState = {
+			mode: newState.mode,
+			data: cleanData,
+		};
 		io.emit("sync-state", sessionState.currentScreenState);
+		if (newState.mode === "alkitab" && hasExplicitHighlight) {
+			io.emit("alkitab-highlight", normalizedHighlight);
+		}
 		scheduleSaveSessionState();
 	});
 
@@ -1062,7 +1179,7 @@ io.on("connection", (socket) => {
 	});
 
 	socket.on("bookmarks-update", (list) => {
-		sessionState.sermonBookmarks = Array.isArray(list) ? list : [];
+		sessionState.sermonBookmarks = sanitizeBookmarks(list);
 		io.emit("bookmarks-sync", sessionState.sermonBookmarks);
 		scheduleSaveSessionState();
 	});
@@ -1210,6 +1327,29 @@ io.on("connection", (socket) => {
 // ==========================================
 // 5. STARTUP & ERROR HANDLING SERVER
 // ==========================================
+let isExiting = false;
+function exitWithPause(code = 1) {
+	if (isExiting) return;
+	isExiting = true;
+	if (!IS_PKG || process.env.NO_AUTO_OPEN === "1" || !process.stdin || !process.stdin.isTTY) {
+		process.exit(code);
+		return;
+	}
+	console.error("Tekan Enter untuk menutup jendela (atau otomatis tertutup dalam 15 detik)...");
+	try {
+		process.stdin.resume();
+		process.stdin.once("data", () => process.exit(code));
+	} catch (_) {}
+	setTimeout(() => process.exit(code), 15000).unref();
+}
+
+if (IS_PKG) {
+	process.on("uncaughtException", (err) => {
+		console.error(`\n❌ Terjadi kesalahan fatal pada MimbarCast: ${err.message}\n`);
+		exitWithPause(1);
+	});
+}
+
 server.on("error", (err) => {
 	if (err.code === "EADDRINUSE") {
 		console.error(`\n❌ Port ${PORT} sedang digunakan oleh aplikasi atau instance MimbarCast lain.`);
@@ -1217,7 +1357,7 @@ server.on("error", (err) => {
 	} else {
 		console.error(`\n❌ Gagal menjalankan server MimbarCast: ${err.message}\n`);
 	}
-	process.exit(1);
+	exitWithPause(1);
 });
 
 const materialsWatcher = materials.startMaterialsWatcher((list) => {
@@ -1238,11 +1378,18 @@ process.on("SIGINT", () => handleShutdown("SIGINT"));
 process.on("SIGTERM", () => handleShutdown("SIGTERM"));
 
 server.listen(PORT, () => {
+	if (IS_PKG && !fs.existsSync(sessionStatePath)) {
+		writeSessionStateNow();
+	}
+
 	console.log("\n======================================");
 	console.log("🚀 MimbarCast Server Berjalan!");
 	console.log("======================================");
 	console.log(`💻 Buka di Laptop (Proyektor) : http://localhost:${PORT}`);
 	console.log(`📱 Buka di Tablet (Remote)    : ${REMOTE_URL}`);
+	if (IS_PKG) {
+		console.log(`📂 Folder Data Lokal         : ${RUNTIME_DATA_DIR}`);
+	}
 	console.log("--------------------------------------");
 	if (networkInfo.candidates.length > 0) {
 		console.log("🌐 Kandidat IP LAN / Hotspot terdeteksi:");
@@ -1254,4 +1401,10 @@ server.listen(PORT, () => {
 		console.log("⚠️ Tidak ada adapter LAN/Wi-Fi aktif terdeteksi, fallback ke localhost.");
 	}
 	console.log("======================================\n");
+
+	if (IS_PKG && process.env.NO_AUTO_OPEN !== "1") {
+		setTimeout(() => {
+			exec(`start "" "http://localhost:${PORT}"`, { windowsHide: true }, () => {});
+		}, 1200).unref();
+	}
 });
