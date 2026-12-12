@@ -26,6 +26,15 @@ export const remoteState = {
 		notes: [{ id: "default", title: "Catatan Khotbah 1", content: "", updatedAt: 0 }],
 		activeNoteId: "default",
 	},
+	materialsList: [],
+	projectedMaterialState: {
+		materialId: null,
+		page: 1,
+		sheetIndex: 0,
+		scrollPercent: 0,
+		scrollLeftPercent: 0,
+		fontScale: 100,
+	},
 };
 
 export function hexToRgba(hex, alpha) {

@@ -4,6 +4,10 @@ const { Server } = require("socket.io");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+const multer = require("multer");
+const materials = require("./lib/materials");
+
+materials.ensureUploadsDir();
 
 const app = express();
 const server = http.createServer(app);
@@ -359,6 +363,143 @@ app.get("/api/alkitab/jump", (req, res) => {
 });
 
 // ==========================================
+// 1B. API MATERI KHOTBAH (UPLOAD LOKAL, PARSER LAZY, HTTP STREAM)
+// ==========================================
+const materialStorage = multer.diskStorage({
+	destination: (req, file, cb) => {
+		materials.ensureUploadsDir();
+		cb(null, materials.UPLOADS_DIR);
+	},
+	filename: (req, file, cb) => {
+		cb(null, materials.getUniqueUploadFilename(file.originalname));
+	},
+});
+
+const uploadMaterial = multer({
+	storage: materialStorage,
+	limits: { fileSize: materials.MAX_FILE_SIZE_BYTES },
+	fileFilter: (req, file, cb) => {
+		if (!materials.isAllowedExtension(file.originalname)) {
+			const err = new Error(
+				"Format file tidak didukung. Gunakan PDF, Gambar (PNG/JPG/WEBP/GIF), Word (.docx), Excel (.xlsx/.xls/.csv), atau PowerPoint (.pptx)."
+			);
+			err.code = "INVALID_EXTENSION";
+			return cb(err);
+		}
+		cb(null, true);
+	},
+}).single("file");
+
+app.get("/api/materials", (req, res) => {
+	res.json({ materials: materials.listMaterials() });
+});
+
+app.post("/api/materials/upload", (req, res) => {
+	uploadMaterial(req, res, (err) => {
+		if (err) {
+			if (err.code === "LIMIT_FILE_SIZE") {
+				return res.status(413).json({
+					error: "Ukuran file melebihi batas maksimal 50 MB.",
+				});
+			}
+			return res.status(400).json({
+				error: err.message || "Gagal mengupload file materi.",
+			});
+		}
+		if (!req.file) {
+			return res.status(400).json({ error: "Tidak ada file yang dikirim." });
+		}
+		const id = materials.encodeMaterialId(req.file.filename);
+		const material = materials.resolveMaterialById(id) || {
+			id,
+			name: req.file.filename,
+			size: req.file.size,
+		};
+		io.emit("materials-updated", materials.listMaterials());
+		res.status(201).json({
+			material: {
+				id: material.id,
+				name: material.name,
+				ext: material.ext,
+				kind: material.kind,
+				size: material.size,
+				mtimeMs: material.mtimeMs || Date.now(),
+			},
+		});
+	});
+});
+
+app.get("/api/materials/:id/raw", (req, res) => {
+	const mat = materials.resolveMaterialById(req.params.id);
+	if (!mat) return res.status(404).json({ error: "File materi tidak ditemukan." });
+	res.setHeader("Content-Type", mat.mime);
+	res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(mat.name)}`);
+	res.sendFile(mat.filePath);
+});
+
+app.get("/api/materials/:id/converted.pdf", async (req, res) => {
+	try {
+		const pdfPath = await materials.getConvertedPdfPath(req.params.id);
+		if (!pdfPath) return res.status(404).json({ error: "PDF hasil konversi tidak tersedia." });
+		res.setHeader("Content-Type", "application/pdf");
+		res.setHeader("Content-Disposition", "inline");
+		res.sendFile(pdfPath);
+	} catch (error) {
+		res.status(500).json({ error: error.message || "Gagal membaca PDF hasil konversi." });
+	}
+});
+
+app.get("/api/materials/:id/content", async (req, res) => {
+	try {
+		const content = await materials.getMaterialContent(req.params.id);
+		if (!content) return res.status(404).json({ error: "File materi tidak ditemukan." });
+		res.json(content);
+	} catch (error) {
+		console.error("❌ Gagal mem-parse file materi:", error.message);
+		res.status(500).json({
+			error: "Gagal membaca isi file materi.",
+			detail: error.message,
+		});
+	}
+});
+
+app.get("/api/materials/:id/asset/:assetName", async (req, res) => {
+	try {
+		const asset = await materials.getMaterialAsset(req.params.id, req.params.assetName);
+		if (!asset) return res.status(404).json({ error: "Aset gambar materi tidak ditemukan." });
+		res.setHeader("Content-Type", asset.contentType || "image/png");
+		res.send(asset.buffer);
+	} catch (error) {
+		res.status(500).json({ error: error.message || "Gagal memuat aset materi." });
+	}
+});
+
+app.delete("/api/materials/:id", (req, res) => {
+	try {
+		const removed = materials.deleteMaterial(req.params.id);
+		if (!removed) return res.status(404).json({ error: "File materi tidak ditemukan." });
+
+		if (
+			sessionState.currentScreenState.mode === "material" &&
+			sessionState.materialState &&
+			sessionState.materialState.materialId === removed.id
+		) {
+			sessionState.currentScreenState = { mode: "idle", data: null };
+			sessionState.materialState = createDefaultMaterialState();
+			io.emit("sync-state", sessionState.currentScreenState);
+			io.emit("material-state-sync", sessionState.materialState);
+			scheduleSaveSessionState();
+		}
+
+		io.emit("material-deleted", { id: removed.id, name: removed.name });
+		io.emit("materials-updated", materials.listMaterials());
+		res.json({ ok: true, id: removed.id, name: removed.name });
+	} catch (error) {
+		res.status(500).json({ error: error.message || "Gagal menghapus file materi." });
+	}
+});
+
+// ==========================================
 // 2. PERSISTENSI STATE SESI IBADAH (ATOMIC WRITE)
 // ==========================================
 const sessionStatePath = path.join(__dirname, "data", "session-state.json");
@@ -449,6 +590,36 @@ function sanitizeSermonNotes(raw) {
 	return { notes, activeNoteId };
 }
 
+function createDefaultMaterialState() {
+	return {
+		materialId: null,
+		page: 1,
+		sheetIndex: 0,
+		scrollPercent: 0,
+		scrollLeftPercent: 0,
+		fontScale: 100,
+	};
+}
+
+function sanitizeMaterialState(raw) {
+	const def = createDefaultMaterialState();
+	if (!raw || typeof raw !== "object") return def;
+	const materialId = typeof raw.materialId === "string" && raw.materialId.trim() ? raw.materialId.trim() : null;
+	const rawPage = Math.round(Number(raw.page));
+	const rawSheet = Math.round(Number(raw.sheetIndex));
+	const rawScroll = Number(raw.scrollPercent);
+	const rawScrollLeft = Number(raw.scrollLeftPercent);
+	const rawFontScale = Math.round(Number(raw.fontScale));
+	return {
+		materialId,
+		page: Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1,
+		sheetIndex: Number.isFinite(rawSheet) && rawSheet >= 0 ? rawSheet : 0,
+		scrollPercent: Number.isFinite(rawScroll) ? Math.max(0, Math.min(1, rawScroll)) : 0,
+		scrollLeftPercent: Number.isFinite(rawScrollLeft) ? Math.max(0, Math.min(1, rawScrollLeft)) : 0,
+		fontScale: Number.isFinite(rawFontScale) ? Math.max(60, Math.min(200, rawFontScale)) : 100,
+	};
+}
+
 function createDefaultSessionState() {
 	return {
 		currentScreenState: { mode: "idle", data: null },
@@ -457,6 +628,7 @@ function createDefaultSessionState() {
 		sermonNotes: sanitizeSermonNotes(null),
 		displayMetrics: { width: 1280, height: 720 },
 		projectorTheme: "dark",
+		materialState: createDefaultMaterialState(),
 		alkitabState: {
 			highlightVerse: null,
 			scrollPercent: 0,
@@ -480,7 +652,7 @@ function sanitizeSessionState(raw) {
 	if (!raw || typeof raw !== "object") return def;
 
 	const screen = raw.currentScreenState;
-	const validMode = screen && ["idle", "alkitab", "canvas"].includes(screen.mode);
+	const validMode = screen && ["idle", "alkitab", "canvas", "material"].includes(screen.mode);
 	let currentScreenState = validMode ? { mode: screen.mode, data: screen.data ?? null } : def.currentScreenState;
 
 	// Fallback kompatibilitas format V1 (versesHtml) -> lengkapi data.verses dari memori bila tersedia
@@ -531,6 +703,30 @@ function sanitizeSessionState(raw) {
 
 	const displayMetrics = sanitizeDisplayMetrics(raw.displayMetrics);
 	const projectorTheme = raw.projectorTheme === "light" ? "light" : "dark";
+	let materialState = sanitizeMaterialState(raw.materialState);
+
+	// Validasi jika sebelumnya sedang menayangkan materi namun filenya sudah tidak ada di disk
+	if (currentScreenState.mode === "material") {
+		const targetId =
+			materialState.materialId ||
+			(currentScreenState.data && currentScreenState.data.materialId) ||
+			null;
+		const resolvedMat = targetId ? materials.resolveMaterialById(targetId) : null;
+		if (!resolvedMat) {
+			currentScreenState = { mode: "idle", data: null };
+			materialState = createDefaultMaterialState();
+		} else {
+			materialState.materialId = resolvedMat.id;
+			currentScreenState = {
+				mode: "material",
+				data: {
+					materialId: resolvedMat.id,
+					name: resolvedMat.name,
+					kind: resolvedMat.kind,
+				},
+			};
+		}
+	}
 
 	const rawWb = raw.whiteboardState && typeof raw.whiteboardState === "object" ? raw.whiteboardState : {};
 	const slides =
@@ -549,6 +745,7 @@ function sanitizeSessionState(raw) {
 		sermonNotes,
 		displayMetrics,
 		projectorTheme,
+		materialState,
 		alkitabState,
 		whiteboardState: {
 			slides,
@@ -704,6 +901,8 @@ io.on("connection", (socket) => {
 	socket.emit("alkitab-focus-sync", sessionState.alkitabState.focusMode);
 	socket.emit("display-metrics", sessionState.displayMetrics);
 	socket.emit("projector-theme-sync", sessionState.projectorTheme);
+	socket.emit("material-state-sync", sessionState.materialState);
+	socket.emit("materials-updated", materials.listMaterials());
 	socket.emit("bible-strokes-sync", sessionState.alkitabState.overlayStrokes);
 	socket.emit("slides-sync", {
 		slides: sessionState.whiteboardState.slides,
@@ -749,9 +948,86 @@ io.on("connection", (socket) => {
 			}
 		}
 
+		if (newState.mode !== "material" && sessionState.materialState.materialId !== null) {
+			sessionState.materialState = createDefaultMaterialState();
+			io.emit("material-state-sync", sessionState.materialState);
+		}
+
 		sessionState.currentScreenState = newState;
 		io.emit("sync-state", sessionState.currentScreenState);
 		scheduleSaveSessionState();
+	});
+
+	// Sinkronisasi Presentasi Materi Khotbah (Hanya metadata ringan, tanpa biner)
+	socket.on("material-project", (payload) => {
+		if (!payload || typeof payload !== "object" || !payload.materialId) return;
+		const mat = materials.resolveMaterialById(payload.materialId);
+		if (!mat) return;
+
+		sessionState.materialState = sanitizeMaterialState({
+			materialId: mat.id,
+			page: payload.page,
+			sheetIndex: payload.sheetIndex,
+			scrollPercent: payload.scrollPercent,
+			scrollLeftPercent: payload.scrollLeftPercent,
+			fontScale: payload.fontScale,
+		});
+		sessionState.currentScreenState = {
+			mode: "material",
+			data: {
+				materialId: mat.id,
+				name: mat.name,
+				kind: mat.kind,
+			},
+		};
+		io.emit("sync-state", sessionState.currentScreenState);
+		io.emit("material-state-sync", sessionState.materialState);
+		scheduleSaveSessionState();
+	});
+
+	socket.on("material-control", (payload) => {
+		// Pengaman Anti-Bocor: hanya izinkan kontrol pada file yang benar-benar sedang tayang
+		if (sessionState.currentScreenState.mode !== "material") return;
+		if (!payload || typeof payload !== "object") return;
+		if (!sessionState.materialState.materialId || payload.materialId !== sessionState.materialState.materialId) {
+			return;
+		}
+
+		const next = { ...sessionState.materialState };
+		if (payload.page !== undefined) next.page = payload.page;
+		if (payload.sheetIndex !== undefined) next.sheetIndex = payload.sheetIndex;
+		if (payload.scrollPercent !== undefined) next.scrollPercent = payload.scrollPercent;
+		if (payload.scrollLeftPercent !== undefined) next.scrollLeftPercent = payload.scrollLeftPercent;
+		if (payload.fontScale !== undefined) next.fontScale = payload.fontScale;
+
+		sessionState.materialState = sanitizeMaterialState(next);
+		io.emit("material-state-sync", sessionState.materialState);
+		scheduleSaveSessionState();
+	});
+
+	socket.on("material-stop", () => {
+		if (sessionState.currentScreenState.mode !== "material") return;
+		sessionState.currentScreenState = { mode: "idle", data: null };
+		sessionState.materialState = createDefaultMaterialState();
+		io.emit("sync-state", sessionState.currentScreenState);
+		io.emit("material-state-sync", sessionState.materialState);
+		scheduleSaveSessionState();
+	});
+
+	socket.on("material-laser", (pt) => {
+		if (sessionState.currentScreenState.mode !== "material") return;
+		if (!pt || typeof pt !== "object") return;
+		const x = Number(pt.x);
+		const y = Number(pt.y);
+		if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+		socket.broadcast.emit("material-laser", {
+			x: Math.max(0, Math.min(1, x)),
+			y: Math.max(0, Math.min(1, y)),
+		});
+	});
+
+	socket.on("material-laser-end", () => {
+		socket.broadcast.emit("material-laser-end");
 	});
 
 	socket.on("projector-font-update", (size) => {
@@ -944,8 +1220,13 @@ server.on("error", (err) => {
 	process.exit(1);
 });
 
+const materialsWatcher = materials.startMaterialsWatcher((list) => {
+	io.emit("materials-updated", list);
+});
+
 function handleShutdown(signal) {
 	console.log(`\n🛑 Menerima sinyal ${signal}, menyimpan state sesi ibadah...`);
+	materialsWatcher.close();
 	flushSessionStateSync();
 	server.close(() => {
 		process.exit(0);

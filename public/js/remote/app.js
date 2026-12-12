@@ -13,16 +13,19 @@ import {
 } from "./alkitab.js";
 import { initWhiteboard, resizeCanvas, syncCanvas } from "./whiteboard.js";
 import { initNotes, onNotesTabEntered } from "./notes.js";
+import { initMaterials, onMaterialsTabEntered } from "./materials.js";
 import { socket } from "./socket.js";
 
 function bindMainTabs() {
 	const btnAlkitab = document.getElementById("btn-tab-alkitab");
 	const btnCanvas = document.getElementById("btn-tab-canvas");
 	const btnNotes = document.getElementById("btn-tab-notes");
+	const btnMaterials = document.getElementById("btn-tab-materials");
 
 	if (btnAlkitab) btnAlkitab.addEventListener("click", () => switchTab("alkitab"));
 	if (btnCanvas) btnCanvas.addEventListener("click", () => switchTab("canvas"));
 	if (btnNotes) btnNotes.addEventListener("click", () => switchTab("notes"));
+	if (btnMaterials) btnMaterials.addEventListener("click", () => switchTab("materials"));
 }
 
 registerTabHooks({
@@ -30,7 +33,8 @@ registerTabHooks({
 		sendAlkitabToProjector();
 	},
 	onEnterCanvas: ({ emit }) => {
-		setTimeout(resizeCanvas, 80);
+		requestAnimationFrame(resizeCanvas);
+		setTimeout(resizeCanvas, 120);
 		if (emit) {
 			socket.emit("change-screen", { mode: "canvas" });
 			syncCanvas();
@@ -38,6 +42,9 @@ registerTabHooks({
 	},
 	onEnterNotes: () => {
 		onNotesTabEntered();
+	},
+	onEnterMaterials: () => {
+		onMaterialsTabEntered();
 	},
 });
 
@@ -52,3 +59,4 @@ initBibleMirror({
 });
 initAlkitab();
 initNotes();
+initMaterials();

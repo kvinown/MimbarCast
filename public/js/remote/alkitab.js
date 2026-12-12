@@ -161,7 +161,11 @@ async function selectBook(kitab, options = {}) {
 			const li = document.createElement("li");
 			li.className = "chapter-item";
 			li.textContent = `${pasalNum}`;
-			li.onclick = () => selectChapter(pasalNum, { emit: true });
+			li.onclick = () => {
+				const sidebar = document.getElementById("bible-sidebar");
+				if (sidebar) sidebar.classList.remove("mobile-open");
+				selectChapter(pasalNum, { emit: true });
+			};
 			chapterList.appendChild(li);
 		});
 
@@ -181,7 +185,10 @@ async function selectChapter(pasalNum, options = {}) {
 	const targetKitab = remoteState.currentKitabObj;
 
 	remoteState.currentHighlightedVerse = null;
-	if (viewTitle) viewTitle.textContent = `${targetKitab.nama} ${num}`;
+	const nextTitle = `${targetKitab.nama} ${num}`;
+	if (viewTitle) viewTitle.textContent = nextTitle;
+	const mobileTitleEl = document.getElementById("mobile-bible-title");
+	if (mobileTitleEl) mobileTitleEl.textContent = nextTitle;
 
 	document.querySelectorAll(".chapter-item").forEach((el) => {
 		el.classList.toggle("active", el.textContent === String(num));
@@ -434,10 +441,14 @@ async function applyServerScreenState(state) {
 	if (!state || typeof state !== "object") return;
 	remoteState.pendingServerScreenState = state;
 
-	if (state.mode === "idle") return;
+	if (state.mode === "idle" || state.mode === "material") return;
 
 	if (state.mode === "canvas") {
-		if (remoteState.currentTab !== "canvas" && remoteState.currentTab !== "notes") {
+		if (
+			remoteState.currentTab !== "canvas" &&
+			remoteState.currentTab !== "notes" &&
+			remoteState.currentTab !== "materials"
+		) {
 			switchTab("canvas", { emit: false });
 		}
 		return;
@@ -457,7 +468,7 @@ async function applyServerScreenState(state) {
 			remoteState.currentPasalObj.nomor === resolved.targetPasalNum;
 
 		if (!alreadySameChapter) {
-			if (remoteState.currentTab !== "notes") {
+			if (remoteState.currentTab !== "notes" && remoteState.currentTab !== "materials") {
 				switchTab("alkitab", { emit: false });
 			}
 			await switchTestament(resolved.isPL, { emit: false, autoSelectFirst: false });
@@ -938,4 +949,74 @@ export function initAlkitab() {
 
 	updateRemoteProjectorFontUI(remoteState.projectorFontSize);
 	fetchAlkitab();
+
+	// Kontrol Mobile Alkitab (Drawer Kitab/Pasal, Quick Search, & Popover Pengaturan)
+	const bibleSidebar = document.getElementById("bible-sidebar");
+	const btnMobilePicker = document.getElementById("btn-mobile-bible-picker");
+	const btnCloseBibleDrawer = document.getElementById("btn-close-bible-drawer");
+	const btnMobileAnnot = document.getElementById("btn-mobile-bible-annot");
+	const btnToggleBibleAnnot = document.getElementById("btn-toggle-bible-annot");
+	const btnMobileSearch = document.getElementById("btn-mobile-bible-search");
+	const mobileSearchBar = document.getElementById("mobile-bible-search-bar");
+	const mobileQuickInput = document.getElementById("mobile-quick-search");
+	const btnMobileDoSearch = document.getElementById("btn-mobile-do-search");
+	const btnMobileSettings = document.getElementById("btn-mobile-bible-settings");
+	const bibleContentHeader = document.querySelector(".bible-content-header");
+
+	if (btnMobilePicker && bibleSidebar) {
+		btnMobilePicker.addEventListener("click", () => {
+			if (bibleContentHeader) bibleContentHeader.classList.remove("mobile-settings-open");
+			bibleSidebar.classList.toggle("mobile-open");
+		});
+	}
+	if (btnCloseBibleDrawer && bibleSidebar) {
+		btnCloseBibleDrawer.addEventListener("click", () => {
+			bibleSidebar.classList.remove("mobile-open");
+		});
+	}
+	if (btnMobileAnnot && btnToggleBibleAnnot) {
+		btnMobileAnnot.addEventListener("click", () => {
+			if (bibleContentHeader) bibleContentHeader.classList.remove("mobile-settings-open");
+			btnToggleBibleAnnot.click();
+		});
+	}
+	if (btnMobileSearch && mobileSearchBar) {
+		btnMobileSearch.addEventListener("click", () => {
+			if (bibleContentHeader) bibleContentHeader.classList.remove("mobile-settings-open");
+			const willShow = mobileSearchBar.classList.contains("hidden");
+			mobileSearchBar.classList.toggle("hidden", !willShow);
+			if (willShow && mobileQuickInput) {
+				setTimeout(() => mobileQuickInput.focus(), 40);
+			}
+		});
+	}
+	const submitMobileSearch = async () => {
+		if (!mobileQuickInput) return;
+		if (quickInput) quickInput.value = mobileQuickInput.value;
+		await handleQuickSearchSubmit();
+		if (mobileSearchBar && mobileQuickInput.value.trim() !== "") {
+			mobileSearchBar.classList.add("hidden");
+		}
+	};
+	if (btnMobileDoSearch) btnMobileDoSearch.addEventListener("click", submitMobileSearch);
+	if (mobileQuickInput) {
+		mobileQuickInput.addEventListener("keypress", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				submitMobileSearch();
+			}
+		});
+	}
+	if (btnMobileSettings && bibleContentHeader) {
+		btnMobileSettings.addEventListener("click", (e) => {
+			e.stopPropagation();
+			bibleContentHeader.classList.toggle("mobile-settings-open");
+		});
+		document.addEventListener("click", (e) => {
+			if (!bibleContentHeader.classList.contains("mobile-settings-open")) return;
+			if (!bibleContentHeader.contains(e.target) && e.target !== btnMobileSettings) {
+				bibleContentHeader.classList.remove("mobile-settings-open");
+			}
+		});
+	}
 }

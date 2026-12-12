@@ -14,45 +14,59 @@
 		<div id="remote-app">
 			<!-- Header Navigasi & Kontrol Mimbar -->
 			<div class="tabs">
-				<button
-					class="tab-btn active"
-					id="btn-tab-alkitab">
-					📖 Alkitab
-				</button>
-				<button
-					class="tab-btn"
-					id="btn-tab-canvas">
-					✏️ Whiteboard
-				</button>
-				<button
-					class="tab-btn"
-					id="btn-tab-notes">
-					📝 Catatan
-				</button>
-				<button
-					class="header-btn btn-bookmark-header"
-					id="btn-open-bookmarks"
-					title="Daftar Ayat Khotbah Hari Ini">
-					⭐ Khotbah <span id="bookmark-badge" class="bookmark-badge">0</span>
-				</button>
-				<button
-					class="header-btn btn-blackout"
-					id="btn-toggle-blackout"
-					title="Padamkan Layar Proyektor (Fokus Mimbar)">
-					⬛ Layar Hitam
-				</button>
-				<button
-					class="header-btn btn-remote-theme"
-					id="btn-remote-theme"
-					title="Ubah Tema Gelap / Terang Remote">
-					🌙 Gelap
-				</button>
-				<div
-					id="connection-status"
-					class="conn-badge conn-connecting"
-					title="Status Koneksi Server">
-					<span class="conn-dot"></span>
-					<span id="connection-status-text">Menyambung...</span>
+				<div class="nav-tabs-group">
+					<button
+						class="tab-btn active"
+						id="btn-tab-alkitab">
+						<span class="tab-icon">📖</span>
+						<span class="tab-label">Alkitab</span>
+					</button>
+					<button
+						class="tab-btn"
+						id="btn-tab-canvas">
+						<span class="tab-icon">✏️</span>
+						<span class="tab-label tab-label-desktop">Whiteboard</span>
+						<span class="tab-label tab-label-mobile">Papan</span>
+					</button>
+					<button
+						class="tab-btn"
+						id="btn-tab-notes">
+						<span class="tab-icon">📝</span>
+						<span class="tab-label">Catatan</span>
+					</button>
+					<button
+						class="tab-btn"
+						id="btn-tab-materials">
+						<span class="tab-icon">📂</span>
+						<span class="tab-label">Materi</span>
+					</button>
+				</div>
+				<div class="nav-global-group">
+					<button
+						class="header-btn btn-bookmark-header"
+						id="btn-open-bookmarks"
+						title="Daftar Ayat Khotbah Hari Ini">
+						⭐ Khotbah <span id="bookmark-badge" class="bookmark-badge">0</span>
+					</button>
+					<button
+						class="header-btn btn-blackout"
+						id="btn-toggle-blackout"
+						title="Padamkan Layar Proyektor (Fokus Mimbar)">
+						<span id="blackout-icon">⬛</span><span id="blackout-label-desktop" class="hide-mobile"> Layar Hitam</span><span id="blackout-label-mobile" class="show-mobile-inline"> Hitam</span>
+					</button>
+					<button
+						class="header-btn btn-remote-theme"
+						id="btn-remote-theme"
+						title="Ubah Tema Gelap / Terang Remote">
+						<span id="remote-theme-icon">🌙</span><span id="remote-theme-label" class="hide-mobile"> Gelap</span>
+					</button>
+					<div
+						id="connection-status"
+						class="conn-badge conn-connecting"
+						title="Status Koneksi Server">
+						<span class="conn-dot"></span>
+						<span id="connection-status-text">Menyambung...</span>
+					</div>
 				</div>
 			</div>
 
@@ -60,7 +74,18 @@
 			<div
 				id="tab-alkitab"
 				class="tab-content active split-screen">
-				<div class="bible-sidebar">
+				<div
+					id="bible-sidebar"
+					class="bible-sidebar">
+					<div class="mobile-only mobile-drawer-header">
+						<span>📖 Pilih Kitab &amp; Pasal</span>
+						<button
+							id="btn-close-bible-drawer"
+							class="mobile-drawer-close"
+							title="Tutup">
+							✕
+						</button>
+					</div>
 					<div class="testament-tabs">
 						<button
 							class="t-btn active"
@@ -84,6 +109,50 @@
 				</div>
 
 				<div class="bible-content">
+					<div
+						id="mobile-bible-bar"
+						class="mobile-only mobile-bible-bar">
+						<button
+							id="btn-mobile-bible-picker"
+							class="mobile-bible-picker-btn"
+							title="Pilih Kitab &amp; Pasal">
+							📖 <span id="mobile-bible-title">Memuat...</span> ▾
+						</button>
+						<button
+							id="btn-mobile-bible-annot"
+							class="icon-btn btn-annot-open mobile-bar-btn"
+							title="Buka Layar Coret Teks">
+							✏️ Coret
+						</button>
+						<button
+							id="btn-mobile-bible-search"
+							class="icon-btn mobile-bar-btn"
+							title="Cari atau Lompat Ayat">
+							🔍
+						</button>
+						<button
+							id="btn-mobile-bible-settings"
+							class="icon-btn mobile-bar-btn"
+							title="Simpan, Fokus 1 Ayat &amp; Font">
+							⚙️
+						</button>
+					</div>
+
+					<div
+						id="mobile-bible-search-bar"
+						class="mobile-only mobile-bible-search-bar hidden">
+						<input
+							type="text"
+							id="mobile-quick-search"
+							placeholder='Lompat ayat (Yoh 3:16) atau cari kata...'
+							class="quick-search-input" />
+						<button
+							id="btn-mobile-do-search"
+							class="btn-primary quick-search-btn">
+							Cari
+						</button>
+					</div>
+
 					<div class="bible-content-header">
 						<div class="bible-header-left">
 							<h2
@@ -245,7 +314,7 @@
 							id="btn-add-slide"
 							class="slide-nav-btn"
 							title="Tambah Lembar Baru">
-							➕ Lembar
+							➕<span class="hide-mobile"> Lembar</span>
 						</button>
 						<button
 							id="btn-prev-slide"
@@ -274,7 +343,7 @@
 						<button
 							class="btn-primary slide-action-show"
 							id="btn-show-canvas">
-							🚀 Tampilkan ke Layar
+							📺 <span class="hide-mobile">Tampilkan ke Layar</span><span class="show-mobile-inline">Tayang</span>
 						</button>
 						<button
 							class="slide-nav-btn btn-slide-clear"
@@ -287,6 +356,12 @@
 							class="btn-theme-canvas"
 							title="Ubah Latar Papan (Hitam/Putih)">
 							🎨 Papan: Hitam
+						</button>
+						<button
+							id="btn-wb-mobile-top-more"
+							class="slide-nav-btn mobile-only"
+							title="Opsi Whiteboard Lainnya">
+							⋯
 						</button>
 					</div>
 
@@ -368,11 +443,141 @@
 						</div>
 					</div>
 
+					<!-- Popover Menu Bar Atas Whiteboard (Khusus HP) -->
+					<div
+						id="wb-mobile-top-popover"
+						class="mobile-only mobile-popover wb-mobile-top-popover hidden">
+						<button
+							id="btn-wb-m-theme"
+							class="mobile-popover-btn">
+							🎨 Papan: Hitam
+						</button>
+						<div class="mobile-popover-row">
+							<button
+								id="btn-wb-m-zoom-out"
+								class="mobile-popover-btn">
+								🔍- Perkecil
+							</button>
+							<button
+								id="btn-wb-m-zoom-in"
+								class="mobile-popover-btn">
+								🔍+ Perbesar
+							</button>
+						</div>
+						<button
+							id="btn-wb-m-clear"
+							class="mobile-popover-btn danger">
+							🧹 Bersihkan Lembar
+						</button>
+						<button
+							id="btn-wb-m-del"
+							class="mobile-popover-btn danger">
+							🗑️ Hapus Lembar
+						</button>
+					</div>
+
+					<!-- Popover Alat Lainnya Whiteboard (Khusus HP) -->
+					<div
+						id="wb-mobile-more-tools-popover"
+						class="mobile-only mobile-popover wb-mobile-more-popover hidden">
+						<button
+							id="btn-wb-m-select"
+							class="mobile-popover-btn">
+							🖱️ Geser / Pilih Objek
+						</button>
+						<div class="mobile-popover-shapes-label">🔷 Pilih Bentuk Cepat:</div>
+						<div class="mobile-popover-shapes-grid">
+							<button
+								class="mobile-popover-btn"
+								data-mobile-shape="arrow">
+								➡️ Panah
+							</button>
+							<button
+								class="mobile-popover-btn"
+								data-mobile-shape="line">
+								➖ Garis
+							</button>
+							<button
+								class="mobile-popover-btn"
+								data-mobile-shape="rectangle">
+								⬜ Kotak
+							</button>
+							<button
+								class="mobile-popover-btn"
+								data-mobile-shape="circle">
+								⭕ Lingkaran
+							</button>
+						</div>
+						<div class="mobile-popover-row">
+							<button
+								id="btn-wb-m-text"
+								class="mobile-popover-btn">
+								🔤 Tambah Teks
+							</button>
+							<button
+								id="btn-wb-m-redo"
+								class="mobile-popover-btn">
+								↪️ Redo
+							</button>
+						</div>
+					</div>
+
 					<!-- Container Fabric.js -->
 					<div
 						id="canvas-container"
 						style="flex: 1; position: relative">
 						<canvas id="remote-canvas"></canvas>
+					</div>
+
+					<!-- Compact Bottom Tool Dock Whiteboard (Khusus HP) -->
+					<div
+						id="wb-mobile-dock"
+						class="mobile-only wb-mobile-dock">
+						<button
+							id="btn-wb-dock-pen"
+							class="wb-dock-btn active"
+							title="Pena">
+							✏️<span>Pen</span>
+						</button>
+						<button
+							id="btn-wb-dock-stabilo"
+							class="wb-dock-btn"
+							title="Stabilo">
+							🖍️<span>Stabilo</span>
+						</button>
+						<button
+							id="btn-wb-dock-laser"
+							class="wb-dock-btn"
+							title="Laser">
+							🔴<span>Laser</span>
+						</button>
+						<button
+							id="btn-wb-dock-eraser"
+							class="wb-dock-btn"
+							title="Hapus">
+							🧽<span>Hapus</span>
+						</button>
+						<button
+							id="btn-wb-dock-undo"
+							class="wb-dock-btn"
+							title="Undo">
+							↩️<span>Undo</span>
+						</button>
+						<button
+							id="btn-wb-dock-style"
+							class="wb-dock-btn wb-dock-style-btn"
+							title="Warna &amp; Ketebalan">
+							<span
+								id="wb-dock-color-dot"
+								class="wb-dock-color-dot"></span>
+							<span id="wb-dock-size-label">7px</span>
+						</button>
+						<button
+							id="btn-wb-dock-more"
+							class="wb-dock-btn"
+							title="Alat Lainnya">
+							🧰<span>Lainnya</span>
+						</button>
 					</div>
 				</div>
 			</div>
@@ -424,6 +629,116 @@
 					</div>
 
 					<div id="notes-reader-view" class="notes-body notes-reader hidden"></div>
+				</div>
+			</div>
+
+			<!-- TAB 4: MATERI KHOTBAH (PDF, GAMBAR, WORD, EXCEL, PPTX) -->
+			<div id="tab-materials" class="tab-panel">
+				<div class="materials-split">
+					<aside id="materials-sidebar" class="materials-sidebar">
+						<div class="materials-sidebar-header">
+							<button
+								id="btn-remote-upload-material"
+								class="mat-upload-btn"
+								title="Upload PDF, Gambar, Word, Excel, atau PowerPoint">
+								⬆️ Upload
+							</button>
+							<button
+								id="btn-remote-refresh-materials"
+								class="mat-icon-btn"
+								title="Muat ulang daftar file lokal">
+								🔄
+							</button>
+							<input
+								type="file"
+								id="remote-material-file-input"
+								accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.xls,.csv,.pptx"
+								hidden />
+						</div>
+						<div id="remote-upload-progress" class="upload-progress-wrap hidden">
+							<div class="upload-progress-track">
+								<div id="remote-upload-progress-fill" class="upload-progress-fill"></div>
+							</div>
+							<span id="remote-upload-progress-text" class="upload-progress-text">0%</span>
+						</div>
+						<ul id="remote-materials-list" class="materials-list"></ul>
+					</aside>
+
+					<section id="materials-main" class="materials-main">
+						<div class="materials-toolbar">
+							<div class="materials-toolbar-group">
+								<button
+									id="btn-toggle-materials-sidebar"
+									class="mat-ctrl-btn"
+									title="Tampilkan / Sembunyikan Daftar File">
+									☰ Daftar
+								</button>
+								<span id="material-live-badge" class="material-status-badge private">
+									🔒 Pratinjau Pribadi
+								</span>
+								<button
+									id="btn-material-project"
+									class="mat-project-btn"
+									disabled>
+									📺 Tampilkan ke Proyektor
+								</button>
+							</div>
+
+							<div class="materials-toolbar-group">
+								<div id="material-page-controls" class="mat-subctrl-group hidden">
+									<button id="btn-mat-prev" class="mat-ctrl-btn" title="Halaman / Slide Sebelumnya">◀</button>
+									<span class="mat-page-box">
+										<input
+											type="number"
+											id="mat-page-input"
+											class="mat-page-input"
+											min="1"
+											value="1" />
+										<span id="mat-page-total">/ 1</span>
+									</span>
+									<button id="btn-mat-next" class="mat-ctrl-btn" title="Halaman / Slide Berikutnya">▶</button>
+								</div>
+
+								<div id="material-sheet-controls" class="mat-subctrl-group hidden">
+									<select id="mat-sheet-select" class="mat-sheet-select" title="Pilih Sheet Excel"></select>
+								</div>
+
+								<div id="material-font-controls" class="mat-subctrl-group hidden">
+									<button id="btn-mat-font-dec" class="mat-ctrl-btn" title="Perkecil Teks / Zoom">A-</button>
+									<span id="mat-font-label" class="mat-font-label">100%</span>
+									<button id="btn-mat-font-inc" class="mat-ctrl-btn" title="Perbesar Teks / Zoom">A+</button>
+								</div>
+
+								<button
+									id="btn-mat-laser"
+									class="mat-ctrl-btn mat-laser-btn hidden"
+									title="Arahkan Laser Pointer ke Proyektor">
+									🔴 Laser
+								</button>
+							</div>
+						</div>
+
+						<div id="remote-material-notice" class="remote-material-notice hidden"></div>
+
+						<div id="remote-material-viewport" class="remote-material-viewport">
+							<div id="remote-material-empty" class="remote-material-empty">
+								<h3>📂 Materi Khotbah (100% Offline)</h3>
+								<p>Pilih file dari daftar di sebelah kiri untuk membaca secara pribadi, atau klik <b>⬆️ Upload</b> untuk menambah PDF, Gambar, Word, Excel, maupun PowerPoint.</p>
+								<p class="remote-material-tip">Membuka file di sini tetap bersifat <b>Pratinjau Pribadi</b> hingga Anda menekan tombol <b>📺 Tampilkan ke Proyektor</b>.</p>
+							</div>
+
+							<div id="remote-material-fit" class="remote-material-fit hidden">
+								<canvas id="remote-pdf-canvas" class="hidden"></canvas>
+								<img id="remote-material-img" class="hidden" alt="Pratinjau Materi" />
+								<div id="remote-pptx-card" class="remote-pptx-card hidden"></div>
+							</div>
+
+							<div id="remote-material-scroll" class="remote-material-scroll hidden">
+								<div id="remote-docx-view" class="remote-docx-view hidden"></div>
+								<div id="remote-excel-view" class="remote-excel-view hidden"></div>
+							</div>
+						</div>
+					</section>
 				</div>
 			</div>
 		</div>
@@ -712,6 +1027,7 @@
 
 		<script src="/socket.io/socket.io.js"></script>
 		<script src="js/fabric.min.js"></script>
+		<script src="vendor/pdfjs/pdf.min.js"></script>
 		<script type="module" src="js/remote/app.js"></script>
 	</body>
 </html>

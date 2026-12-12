@@ -52,16 +52,23 @@ function getCurrentSlide() {
 function updateSlideIndicator() {
 	const slideIndicator = document.getElementById("slide-indicator");
 	if (slideIndicator) {
-		slideIndicator.textContent = `Lembar ${currentSlideIndex + 1} / ${slides.length}`;
+		slideIndicator.textContent =
+			window.innerWidth <= 767
+				? `${currentSlideIndex + 1}/${slides.length}`
+				: `Lembar ${currentSlideIndex + 1} / ${slides.length}`;
 	}
 }
 
 export function resizeCanvas() {
 	const canvasContainer = document.getElementById("canvas-container");
 	if (!canvas || !canvasContainer) return;
-	canvas.setWidth(canvasContainer.clientWidth);
-	canvas.setHeight(canvasContainer.clientHeight);
-	canvas.renderAll();
+	const w = canvasContainer.clientWidth;
+	const h = canvasContainer.clientHeight;
+	if (w > 0 && h > 0) {
+		canvas.setWidth(w);
+		canvas.setHeight(h);
+		canvas.renderAll();
+	}
 }
 
 export function syncCanvas() {
@@ -162,14 +169,16 @@ function updateCanvasTheme(theme, options = {}) {
 	const { emit = true } = options;
 	const canvasContainer = document.getElementById("canvas-container");
 	const btnThemeCanvas = document.getElementById("btn-theme-canvas");
+	const btnMobileTheme = document.getElementById("btn-wb-m-theme");
 	canvasTheme = theme;
+	const label = canvasTheme === "whiteboard" ? "🎨 Papan: Putih" : "🎨 Papan: Hitam";
 	if (canvasTheme === "whiteboard") {
 		if (canvasContainer) canvasContainer.style.backgroundColor = "#ffffff";
-		if (btnThemeCanvas) btnThemeCanvas.textContent = "🎨 Papan: Putih";
 	} else {
 		if (canvasContainer) canvasContainer.style.backgroundColor = "#121212";
-		if (btnThemeCanvas) btnThemeCanvas.textContent = "🎨 Papan: Hitam";
 	}
+	if (btnThemeCanvas) btnThemeCanvas.textContent = label;
+	if (btnMobileTheme) btnMobileTheme.textContent = label;
 	if (emit) {
 		syncCanvas();
 		emitSlidesUpdate();
@@ -321,6 +330,37 @@ export function initWhiteboard() {
 		eraser: document.getElementById("tool-eraser"),
 	};
 
+	const syncMobileStyleIndicator = () => {
+		const colorDot = document.getElementById("wb-dock-color-dot");
+		const sizeLabel = document.getElementById("wb-dock-size-label");
+		if (colorDot) colorDot.style.backgroundColor = selectedColor;
+		if (sizeLabel) sizeLabel.textContent = `${selectedStrokeWidth}px`;
+	};
+
+	const syncMobileDockActive = () => {
+		const dockMap = {
+			pen: document.getElementById("btn-wb-dock-pen"),
+			stabilo: document.getElementById("btn-wb-dock-stabilo"),
+			laser: document.getElementById("btn-wb-dock-laser"),
+			eraser: document.getElementById("btn-wb-dock-eraser"),
+			more: document.getElementById("btn-wb-dock-more"),
+		};
+		Object.values(dockMap).forEach((el) => {
+			if (el) el.classList.remove("active");
+		});
+		if (dockMap[currentMode]) {
+			dockMap[currentMode].classList.add("active");
+		} else if (["select", "shapes", "text"].includes(currentMode) && dockMap.more) {
+			dockMap.more.classList.add("active");
+		}
+		const btnMSelect = document.getElementById("btn-wb-m-select");
+		if (btnMSelect) btnMSelect.classList.toggle("active", currentMode === "select");
+		document.querySelectorAll("[data-mobile-shape]").forEach((b) => {
+			const shp = b.getAttribute("data-mobile-shape");
+			b.classList.toggle("active", currentMode === "shapes" && currentShape === shp);
+		});
+	};
+
 	const setActiveTool = (toolName) => {
 		Object.values(tools).forEach((btn) => {
 			if (btn) btn.classList.remove("active");
@@ -331,9 +371,19 @@ export function initWhiteboard() {
 		if (toolName !== "shapes" && shapePickerMenu) {
 			shapePickerMenu.classList.add("hidden");
 		}
+		syncMobileDockActive();
 	};
 
-	window.addEventListener("resize", resizeCanvas);
+	window.addEventListener("resize", () => {
+		updateSlideIndicator();
+		resizeCanvas();
+	});
+	window.addEventListener("orientationchange", () =>
+		setTimeout(() => {
+			updateSlideIndicator();
+			resizeCanvas();
+		}, 200)
+	);
 
 	if (btnAddSlide) {
 		btnAddSlide.addEventListener("click", () => {
@@ -482,6 +532,10 @@ export function initWhiteboard() {
 			selectedColor = swatch.getAttribute("data-color");
 			if (colorPicker) colorPicker.value = selectedColor;
 			applyBrushSettings();
+			syncMobileStyleIndicator();
+
+			const wbPropsBar = document.querySelector(".wb-props-bar");
+			if (wbPropsBar) wbPropsBar.classList.remove("mobile-sheet-open");
 
 			let changed = false;
 			canvas.getActiveObjects().forEach((obj) => {
@@ -501,6 +555,7 @@ export function initWhiteboard() {
 			selectedColor = e.target.value;
 			document.querySelectorAll(".wb-props-bar .swatch-btn").forEach((s) => s.classList.remove("active"));
 			applyBrushSettings();
+			syncMobileStyleIndicator();
 
 			let changed = false;
 			canvas.getActiveObjects().forEach((obj) => {
@@ -521,6 +576,7 @@ export function initWhiteboard() {
 			btn.classList.add("active");
 			selectedStrokeWidth = parseInt(btn.getAttribute("data-size"), 10);
 			applyBrushSettings();
+			syncMobileStyleIndicator();
 		});
 	});
 
@@ -873,4 +929,140 @@ export function initWhiteboard() {
 	});
 
 	applyBrushSettings();
+	syncMobileStyleIndicator();
+	syncMobileDockActive();
+
+	// ==========================================
+	// KONTROL MOBILE DOCK & POPOVER WHITEBOARD
+	// ==========================================
+	const wbPropsBar = document.querySelector(".wb-props-bar");
+	const topPopover = document.getElementById("wb-mobile-top-popover");
+	const morePopover = document.getElementById("wb-mobile-more-tools-popover");
+	const btnTopMore = document.getElementById("btn-wb-mobile-top-more");
+	const btnDockStyle = document.getElementById("btn-wb-dock-style");
+	const btnDockMore = document.getElementById("btn-wb-dock-more");
+
+	const closeWbMobilePopovers = () => {
+		if (wbPropsBar) wbPropsBar.classList.remove("mobile-sheet-open");
+		if (topPopover) topPopover.classList.add("hidden");
+		if (morePopover) morePopover.classList.add("hidden");
+	};
+
+	const bindClick = (id, handler) => {
+		const el = document.getElementById(id);
+		if (el) el.addEventListener("click", handler);
+	};
+
+	bindClick("btn-wb-dock-pen", () => {
+		closeWbMobilePopovers();
+		if (tools.pen) tools.pen.click();
+	});
+	bindClick("btn-wb-dock-stabilo", () => {
+		closeWbMobilePopovers();
+		if (tools.stabilo) tools.stabilo.click();
+	});
+	bindClick("btn-wb-dock-laser", () => {
+		closeWbMobilePopovers();
+		if (tools.laser) tools.laser.click();
+	});
+	bindClick("btn-wb-dock-eraser", () => {
+		closeWbMobilePopovers();
+		if (tools.eraser) tools.eraser.click();
+	});
+	bindClick("btn-wb-dock-undo", () => {
+		closeWbMobilePopovers();
+		if (btnUndo) btnUndo.click();
+	});
+
+	if (btnDockStyle && wbPropsBar) {
+		btnDockStyle.addEventListener("click", (e) => {
+			e.stopPropagation();
+			const willOpen = !wbPropsBar.classList.contains("mobile-sheet-open");
+			closeWbMobilePopovers();
+			if (willOpen) wbPropsBar.classList.add("mobile-sheet-open");
+		});
+	}
+
+	if (btnDockMore && morePopover) {
+		btnDockMore.addEventListener("click", (e) => {
+			e.stopPropagation();
+			const willOpen = morePopover.classList.contains("hidden");
+			closeWbMobilePopovers();
+			if (willOpen) morePopover.classList.remove("hidden");
+		});
+	}
+
+	if (btnTopMore && topPopover) {
+		btnTopMore.addEventListener("click", (e) => {
+			e.stopPropagation();
+			const willOpen = topPopover.classList.contains("hidden");
+			closeWbMobilePopovers();
+			if (willOpen) topPopover.classList.remove("hidden");
+		});
+	}
+
+	// Tombol aksi di dalam popover alat lainnya
+	bindClick("btn-wb-m-select", () => {
+		closeWbMobilePopovers();
+		if (tools.select) tools.select.click();
+	});
+	document.querySelectorAll("[data-mobile-shape]").forEach((btn) => {
+		btn.addEventListener("click", () => {
+			const shapeName = btn.getAttribute("data-mobile-shape");
+			if (shapeName) {
+				currentShape = shapeName;
+				if (shapePickerMenu) {
+					shapePickerMenu.querySelectorAll(".shape-option-btn").forEach((b) => {
+						b.classList.toggle("active", b.getAttribute("data-shape") === shapeName);
+					});
+				}
+			}
+			closeWbMobilePopovers();
+			setActiveTool("shapes");
+			canvas.isDrawingMode = false;
+			setObjectsSelectable(false, false);
+		});
+	});
+	bindClick("btn-wb-m-text", () => {
+		closeWbMobilePopovers();
+		if (tools.text) tools.text.click();
+	});
+	bindClick("btn-wb-m-redo", () => {
+		closeWbMobilePopovers();
+		if (btnRedo) btnRedo.click();
+	});
+
+	// Tombol aksi di dalam popover atas (Papan, Zoom, Bersihkan, Hapus)
+	bindClick("btn-wb-m-theme", () => {
+		closeWbMobilePopovers();
+		if (btnThemeCanvas) btnThemeCanvas.click();
+	});
+	bindClick("btn-wb-m-zoom-out", () => {
+		if (btnZoomOut) btnZoomOut.click();
+	});
+	bindClick("btn-wb-m-zoom-in", () => {
+		if (btnZoomIn) btnZoomIn.click();
+	});
+	bindClick("btn-wb-m-clear", () => {
+		closeWbMobilePopovers();
+		if (btnClearCanvas) btnClearCanvas.click();
+	});
+	bindClick("btn-wb-m-del", () => {
+		closeWbMobilePopovers();
+		if (btnDelSlide) btnDelSlide.click();
+	});
+
+	document.addEventListener("click", (e) => {
+		const t = e.target;
+		const inProps = wbPropsBar && wbPropsBar.contains(t);
+		const inTop = topPopover && topPopover.contains(t);
+		const inMore = morePopover && morePopover.contains(t);
+		const isTrigger =
+			(btnDockStyle && btnDockStyle.contains(t)) ||
+			(btnDockMore && btnDockMore.contains(t)) ||
+			(btnTopMore && btnTopMore.contains(t));
+		if (!inProps && !inTop && !inMore && !isTrigger) {
+			closeWbMobilePopovers();
+		}
+	});
 }

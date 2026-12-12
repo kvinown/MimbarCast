@@ -28,7 +28,13 @@ Aplikasi ini dioptimalkan agar sangat ringan, hemat RAM, dan stabil di **laptop 
 - **Alat Lengkap**: Pilihan Pen, Stabilo semi-transparan, Laser Pointer instan, Bentuk Cepat (Panah grup terpadu, Garis, Kotak, Lingkaran), Teks poin khotbah, Penghapus, serta Pinch-Zoom & Pan 2 jari pada layar sentuh tablet.
 - **Tema Papan**: Papan Hitam (*Blackboard*) atau Papan Putih (*Whiteboard*).
 
-### 5. 🛡️ Keandalan Ibadah & UX Mimbar
+### 5. 📂 Upload & Presentasi Materi Khotbah (100% Offline)
+- **Format Lengkap Tanpa MS Office**: Mendukung **PDF** (`.pdf` via `pdf.js` lokal tanpa CDN), **Gambar** (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`), **Word** (`.docx`), **Excel** (`.xlsx`, `.xls`, `.csv`, maks 500 baris × 40 kolom per sheet), dan **PowerPoint** (`.pptx` via parser OOXML lokal + deteksi LibreOffice opsional).
+- **Upload dari Dua Jalur**: Bisa di-upload melalui tab `📂 Materi` di tablet (dengan progress bar persentase), melalui tombol `📂 Materi` (drag-and-drop) di pojok kanan atas proyektor, atau salin-tempel langsung ke folder `data/uploads/` (terdeteksi otomatis). File duplikat otomatis diberi akhiran angka (mis. `Khotbah (2).pdf`) dan batas aman 50 MB/file.
+- **Alur Aman Anti-Bocor**: Membuka file dari daftar selalu masuk mode **`🔒 Pratinjau Pribadi`** terlebih dahulu dan baru tampil ke jemaat ketika tombol **`📺 Tampilkan ke Proyektor`** ditekan. Mengintip file lain saat presentasi sedang tayang tidak membocori layar jemaat.
+- **Kendali Presentasi & Laser Pointer**: Navigasi halaman/slide `◀` / `▶`, ganti *Sheet* Excel, sinkron scroll, ukuran teks (`A-`/`A+`), dan **`🔴 Laser`** yang terpetakan akurat di atas konten materi.
+
+### 6. 🛡️ Keandalan Ibadah & UX Mimbar
 - **Persistensi & Auto-Resync Penuh**: Seluruh sesi (ayat aktif, blackout, bookmark, ukuran font proyektor, fokus ayat, coretan vektor, slide whiteboard, dan catatan khotbah) disimpan secara atomik di `data/session-state.json` dan dipulihkan otomatis saat laptop restart atau tablet terputus/refresh (tanpa menimpa layar aktif).
 - **Dark Mode Remote**: Tombol `🌙 Gelap` / `☀️ Terang` di header tablet untuk kenyamanan mata pengkhotbah di ruang ibadah redup.
 - **Modal & Toast In-App**: Seluruh input teks dan konfirmasi penghapusan memakai modal/toast in-app non-blocking (tanpa `alert`/`prompt`/`confirm` bawaan browser).
@@ -38,17 +44,18 @@ Aplikasi ini dioptimalkan agar sangat ringan, hemat RAM, dan stabil di **laptop 
 
 ## 🏗️ Arsitektur Ringkas
 
-- **Backend**: Node.js + Express 5 + Socket.IO (`server.js`).
-- **Frontend Proyektor (Display)**: `public/index.html` + `public/js/main.js` (DOM aman tanpa HTML injection, antrean latest-wins `canvas-sync`).
+- **Backend**: Node.js + Express 5 + Socket.IO (`server.js`) & pengelola materi lokal `lib/materials.js` (folder penyimpanan `data/uploads/`, jalur biner via HTTP lokal).
+- **Frontend Proyektor (Display)**: `public/index.html` + `public/js/main.js` + `public/vendor/pdfjs/` lokal (DOM aman tanpa HTML injection, antrean latest-wins `canvas-sync`, render PDF 1 halaman per waktu).
 - **Frontend Remote (Tablet)**: `public/remote.html` menggunakan native **ES Modules** tanpa bundler di `public/js/remote/`:
   - `app.js` — Inisialisasi & koordinasi antar modul
   - `state.js` — Shared state & konstanta UI
   - `socket.js` — Koneksi Socket.IO & indikator status koneksi
-  - `ui.js` — Navigasi tab, Dark Mode, Blackout, toast & modal in-app
+  - `ui.js` — Navigasi 4 tab, Dark Mode, Blackout, toast & modal in-app
   - `bibleMirror.js` — Overlay Layar Coret Alkitab 1:1 & vektor live
   - `alkitab.js` — API Alkitab per-pasal, Smart Quick Jump, pencarian, bookmark, fokus & font proyektor
   - `whiteboard.js` — Fabric.js canvas, multi-slide, per-slide history, laser, pinch-zoom
   - `notes.js` — Panel Catatan Khotbah pribadi, Mode Baca Mimbar, & deteksi chip ayat
+  - `materials.js` — Upload, pratinjau pribadi, kendali tayang materi, & laser pointer presisi
 
 ---
 

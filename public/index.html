@@ -37,6 +37,11 @@
 					</button>
 				</div>
 				<button
+					id="btn-show-materials"
+					class="proj-ctrl-btn proj-ctrl-materials">
+					📂 Materi
+				</button>
+				<button
 					id="btn-show-qr"
 					class="proj-ctrl-btn proj-ctrl-qr">
 					📱 QR Remote
@@ -82,6 +87,44 @@
 				<canvas id="projector-canvas"></canvas>
 			</div>
 
+			<!-- Layar Presentasi Materi Khotbah (PDF / Gambar / DOCX / Excel / PPTX) -->
+			<div
+				id="material-screen"
+				class="hidden">
+				<div
+					id="proj-material-loading"
+					class="proj-material-loading hidden">
+					Memuat materi...
+				</div>
+				<div
+					id="proj-material-fit"
+					class="proj-material-fit hidden">
+					<canvas
+						id="proj-pdf-canvas"
+						class="hidden"></canvas>
+					<img
+						id="proj-material-img"
+						class="hidden"
+						alt="Materi Khotbah" />
+					<div
+						id="proj-pptx-card"
+						class="proj-pptx-card hidden"></div>
+				</div>
+				<div
+					id="proj-material-scroll"
+					class="proj-material-scroll hidden">
+					<div
+						id="proj-excel-sheet-badge"
+						class="proj-excel-sheet-badge hidden"></div>
+					<div
+						id="proj-docx-view"
+						class="proj-docx-view hidden"></div>
+					<div
+						id="proj-excel-view"
+						class="proj-excel-view hidden"></div>
+				</div>
+			</div>
+
 			<!-- Laser Pointer Visual Element -->
 			<div
 				id="laser-pointer"
@@ -112,9 +155,92 @@
 			</div>
 		</div>
 
+		<!-- Modal Pengelola & Upload Materi Lokal (Laptop Proyektor) -->
+		<div
+			id="materials-modal"
+			class="hidden">
+			<div class="display-materials-card">
+				<div class="display-materials-header">
+					<h2>📂 Materi Khotbah (Folder Lokal)</h2>
+					<div class="display-materials-header-actions">
+						<button
+							id="btn-display-materials-refresh"
+							class="display-mat-btn"
+							title="Muat ulang daftar folder data/uploads">
+							🔄 Muat Ulang
+						</button>
+						<button
+							id="btn-close-materials"
+							class="display-mat-btn danger">
+							✕ Tutup
+						</button>
+					</div>
+				</div>
+
+				<div
+					id="display-upload-dropzone"
+					class="display-upload-dropzone">
+					<p class="display-drop-title">Tarik &amp; lepas file materi ke sini</p>
+					<p class="display-drop-sub">
+						Mendukung PDF, Gambar (PNG/JPG/WEBP/GIF), Word (.docx), Excel (.xlsx/.csv), &amp; PowerPoint (.pptx) • Maks 50 MB
+					</p>
+					<button
+						id="btn-display-choose-file"
+						class="display-mat-btn primary">
+						⬆️ Pilih File dari Laptop
+					</button>
+					<input
+						type="file"
+						id="display-material-file-input"
+						accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.xls,.csv,.pptx"
+						hidden />
+					<div
+						id="display-upload-progress"
+						class="upload-progress-wrap hidden">
+						<div class="upload-progress-track">
+							<div
+								id="display-upload-progress-fill"
+								class="upload-progress-fill"></div>
+						</div>
+						<span
+							id="display-upload-progress-text"
+							class="upload-progress-text"
+							>0%</span
+						>
+					</div>
+					<div
+						id="display-upload-feedback"
+						class="display-upload-feedback"></div>
+				</div>
+
+				<div
+					id="display-delete-confirm"
+					class="display-delete-confirm hidden">
+					<span id="display-delete-confirm-msg">Hapus file ini?</span>
+					<div class="display-delete-confirm-actions">
+						<button
+							id="btn-display-del-yes"
+							class="display-mat-btn danger">
+							Ya, Hapus
+						</button>
+						<button
+							id="btn-display-del-no"
+							class="display-mat-btn">
+							Batal
+						</button>
+					</div>
+				</div>
+
+				<div
+					id="display-materials-list"
+					class="display-materials-list"></div>
+			</div>
+		</div>
+
 		<script src="/socket.io/socket.io.js"></script>
 		<script src="js/fabric.min.js"></script>
 		<script src="js/qrcode.min.js"></script>
+		<script src="vendor/pdfjs/pdf.min.js"></script>
 		<script src="js/main.js"></script>
 	</body>
 </html>

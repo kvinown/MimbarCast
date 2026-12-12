@@ -9,12 +9,14 @@ const tabHooks = {
 	onEnterAlkitab: null,
 	onEnterCanvas: null,
 	onEnterNotes: null,
+	onEnterMaterials: null,
 };
 
 export function registerTabHooks(hooks = {}) {
 	if (typeof hooks.onEnterAlkitab === "function") tabHooks.onEnterAlkitab = hooks.onEnterAlkitab;
 	if (typeof hooks.onEnterCanvas === "function") tabHooks.onEnterCanvas = hooks.onEnterCanvas;
 	if (typeof hooks.onEnterNotes === "function") tabHooks.onEnterNotes = hooks.onEnterNotes;
+	if (typeof hooks.onEnterMaterials === "function") tabHooks.onEnterMaterials = hooks.onEnterMaterials;
 }
 
 export function showToast(message, type = "info") {
@@ -139,12 +141,17 @@ export function openConfirmModal({
 export function applyRemoteTheme(theme) {
 	const remoteAppEl = document.getElementById("remote-app");
 	const btnRemoteTheme = document.getElementById("btn-remote-theme");
+	const themeIcon = document.getElementById("remote-theme-icon");
+	const themeLabel = document.getElementById("remote-theme-label");
 	isRemoteDark = theme === "dark";
 	if (remoteAppEl) {
 		remoteAppEl.classList.toggle("remote-dark", isRemoteDark);
 	}
 	document.body.classList.toggle("remote-dark-body", isRemoteDark);
-	if (btnRemoteTheme) {
+	if (themeIcon && themeLabel) {
+		themeIcon.textContent = isRemoteDark ? "☀️" : "🌙";
+		themeLabel.textContent = isRemoteDark ? " Terang" : " Gelap";
+	} else if (btnRemoteTheme) {
 		btnRemoteTheme.textContent = isRemoteDark ? "☀️ Terang" : "🌙 Gelap";
 	}
 	try {
@@ -170,6 +177,9 @@ export function initRemoteTheme() {
 
 export function initBlackoutControl() {
 	const btnBlackout = document.getElementById("btn-toggle-blackout");
+	const blackoutIcon = document.getElementById("blackout-icon");
+	const labelDesktop = document.getElementById("blackout-label-desktop");
+	const labelMobile = document.getElementById("blackout-label-mobile");
 	if (btnBlackout) {
 		btnBlackout.addEventListener("click", () => {
 			isBlackoutActive = !isBlackoutActive;
@@ -181,7 +191,13 @@ export function initBlackoutControl() {
 		isBlackoutActive = !!active;
 		if (btnBlackout) {
 			btnBlackout.classList.toggle("active", isBlackoutActive);
-			btnBlackout.textContent = isBlackoutActive ? "💡 Nyalakan Layar" : "⬛ Layar Hitam";
+			if (blackoutIcon && labelDesktop && labelMobile) {
+				blackoutIcon.textContent = isBlackoutActive ? "💡" : "⬛";
+				labelDesktop.textContent = isBlackoutActive ? " Nyalakan Layar" : " Layar Hitam";
+				labelMobile.textContent = isBlackoutActive ? " Nyala" : " Hitam";
+			} else {
+				btnBlackout.textContent = isBlackoutActive ? "💡 Nyalakan Layar" : "⬛ Layar Hitam";
+			}
 		}
 	});
 }
@@ -190,17 +206,32 @@ export function switchTab(tabName, options = {}) {
 	const { emit = true } = options;
 	remoteState.currentTab = tabName;
 
+	// Tutup drawer / popover mobile saat berpindah tab
+	const bibleSidebar = document.getElementById("bible-sidebar");
+	if (bibleSidebar) bibleSidebar.classList.remove("mobile-open");
+	const bibleHeader = document.querySelector(".bible-content-header");
+	if (bibleHeader) bibleHeader.classList.remove("mobile-settings-open");
+	const wbPropsBar = document.querySelector(".wb-props-bar");
+	if (wbPropsBar) wbPropsBar.classList.remove("mobile-sheet-open");
+	const wbTopPop = document.getElementById("wb-mobile-top-popover");
+	if (wbTopPop) wbTopPop.classList.add("hidden");
+	const wbMorePop = document.getElementById("wb-mobile-more-tools-popover");
+	if (wbMorePop) wbMorePop.classList.add("hidden");
+
 	const tabAlkitab = document.getElementById("tab-alkitab");
 	const tabCanvas = document.getElementById("tab-canvas");
 	const tabNotes = document.getElementById("tab-notes");
+	const tabMaterials = document.getElementById("tab-materials");
 	const btnAlkitab = document.getElementById("btn-tab-alkitab");
 	const btnCanvas = document.getElementById("btn-tab-canvas");
 	const btnNotes = document.getElementById("btn-tab-notes");
+	const btnMaterials = document.getElementById("btn-tab-materials");
 
 	const panels = [
 		{ name: "alkitab", el: tabAlkitab, btn: btnAlkitab },
 		{ name: "canvas", el: tabCanvas, btn: btnCanvas },
 		{ name: "notes", el: tabNotes, btn: btnNotes },
+		{ name: "materials", el: tabMaterials, btn: btnMaterials },
 	];
 
 	for (const p of panels) {
@@ -225,6 +256,10 @@ export function switchTab(tabName, options = {}) {
 	} else if (tabName === "notes") {
 		if (tabHooks.onEnterNotes) {
 			tabHooks.onEnterNotes();
+		}
+	} else if (tabName === "materials") {
+		if (tabHooks.onEnterMaterials) {
+			tabHooks.onEnterMaterials();
 		}
 	}
 }

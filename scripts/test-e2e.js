@@ -4,12 +4,162 @@ const path = require("path");
 const { spawn, spawnSync } = require("child_process");
 const { io } = require("socket.io-client");
 const assert = require("assert");
+const AdmZip = require("adm-zip");
+const XLSX = require("xlsx");
 
 const TEST_PORT = 3099;
 const BASE_URL = `http://localhost:${TEST_PORT}`;
 const ROOT_DIR = path.join(__dirname, "..");
 const SESSION_PATH = path.join(ROOT_DIR, "data", "session-state.json");
 const SESSION_TMP_PATH = path.join(ROOT_DIR, "data", "session-state.json.tmp");
+const UPLOADS_DIR = path.join(ROOT_DIR, "data", "uploads");
+
+function uploadMultipartFile(urlPath, fieldName, filename, buffer, contentType = "application/octet-stream") {
+	return new Promise((resolve, reject) => {
+		const boundary = `----MimbarCastTest${Date.now()}${Math.random().toString(36).slice(2)}`;
+		const header = Buffer.from(
+			`--${boundary}\r\n` +
+				`Content-Disposition: form-data; name="${fieldName}"; filename="${filename}"\r\n` +
+				`Content-Type: ${contentType}\r\n\r\n`,
+			"utf-8"
+		);
+		const footer = Buffer.from(`\r\n--${boundary}--\r\n`, "utf-8");
+		const body = Buffer.concat([header, buffer, footer]);
+
+		const req = http.request(
+			`${BASE_URL}${urlPath}`,
+			{
+				method: "POST",
+				headers: {
+					"Content-Type": `multipart/form-data; boundary=${boundary}`,
+					"Content-Length": body.length,
+				},
+			},
+			(res) => {
+				let data = "";
+				res.on("data", (c) => (data += c));
+				res.on("end", () => resolve({ status: res.statusCode, data }));
+			}
+		);
+		req.on("error", reject);
+		req.write(body);
+		req.end();
+	});
+}
+
+function deleteHttp(urlPath) {
+	return new Promise((resolve, reject) => {
+		const req = http.request(`${BASE_URL}${urlPath}`, { method: "DELETE" }, (res) => {
+			let data = "";
+			res.on("data", (c) => (data += c));
+			res.on("end", () => resolve({ status: res.statusCode, data }));
+		});
+		req.on("error", reject);
+		req.end();
+	});
+}
+
+function createSamplePngBuffer() {
+	return Buffer.from(
+		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+		"base64"
+	);
+}
+
+function createSamplePdfBuffer() {
+	return Buffer.from(
+		"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n",
+		"utf-8"
+	);
+}
+
+function createSampleDocxBuffer() {
+	const zip = new AdmZip();
+	zip.addFile(
+		"[Content_Types].xml",
+		Buffer.from(
+			'<?xml version="1.0" encoding="UTF-8"?>' +
+				'<Types xmlns="http://schemas.openxmlformats.org/package/2006/contenttypes">' +
+				'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+				'<Default Extension="xml" ContentType="application/xml"/>' +
+				'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+				"</Types>",
+			"utf-8"
+		)
+	);
+	zip.addFile(
+		"_rels/.rels",
+		Buffer.from(
+			'<?xml version="1.0" encoding="UTF-8"?>' +
+				'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+				'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+				"</Relationships>",
+			"utf-8"
+		)
+	);
+	zip.addFile(
+		"word/document.xml",
+		Buffer.from(
+			'<?xml version="1.0" encoding="UTF-8"?>' +
+				'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+				"<w:p><w:r><w:t>Khotbah Minggu: Kasih Kristus</w:t></w:r></w:p>" +
+				"<w:p><w:r><w:t>Baca Yohanes 3:16 &lt;script&gt;alert(1)&lt;/script&gt;</w:t></w:r></w:p>" +
+				"</w:body></w:document>",
+			"utf-8"
+		)
+	);
+	return zip.toBuffer();
+}
+
+function createSampleXlsxBuffer(rowCount = 600) {
+	const aoa = [["No", "Pelayanan", "Petugas"]];
+	for (let i = 1; i <= rowCount; i++) {
+		aoa.push([i, `Tugas ${i}`, `Nama ${i}`]);
+	}
+	const wb = XLSX.utils.book_new();
+	const ws = XLSX.utils.aoa_to_sheet(aoa);
+	XLSX.utils.book_append_sheet(wb, ws, "Jadwal");
+	return XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+}
+
+function createSamplePptxBuffer() {
+	const zip = new AdmZip();
+	zip.addFile(
+		"[Content_Types].xml",
+		Buffer.from(
+			'<?xml version="1.0" encoding="UTF-8"?>' +
+				'<Types xmlns="http://schemas.openxmlformats.org/package/2006/contenttypes">' +
+				'<Default Extension="xml" ContentType="application/xml"/>' +
+				'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+				"</Types>",
+			"utf-8"
+		)
+	);
+	zip.addFile(
+		"ppt/slides/slide1.xml",
+		Buffer.from(
+			'<?xml version="1.0" encoding="UTF-8"?>' +
+				'<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">' +
+				"<p:cSld><p:spTree>" +
+				'<p:sp><p:nvSpPr><p:nvPr><p:ph type="ctrTitle"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Judul Khotbah Slide 1</a:t></a:r></a:p></p:txBody></p:sp>' +
+				"<p:sp><p:nvSpPr><p:nvPr/></p:nvSpPr><p:txBody><a:p><a:r><a:t>Poin utama kasih Allah</a:t></a:r></a:p></p:txBody></p:sp>" +
+				"</p:spTree></p:cSld></p:sld>",
+			"utf-8"
+		)
+	);
+	zip.addFile(
+		"ppt/slides/slide2.xml",
+		Buffer.from(
+			'<?xml version="1.0" encoding="UTF-8"?>' +
+				'<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">' +
+				"<p:cSld><p:spTree>" +
+				'<p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Penutup Slide 2</a:t></a:r></a:p></p:txBody></p:sp>' +
+				"</p:spTree></p:cSld></p:sld>",
+			"utf-8"
+		)
+	);
+	return zip.toBuffer();
+}
 
 function fetchHttp(urlPath) {
 	return new Promise((resolve, reject) => {
@@ -121,10 +271,12 @@ async function runTests() {
 	const sessionBackup = hadSessionFile ? fs.readFileSync(SESSION_PATH, "utf-8") : null;
 	if (hadSessionFile) fs.unlinkSync(SESSION_PATH);
 	if (fs.existsSync(SESSION_TMP_PATH)) fs.unlinkSync(SESSION_TMP_PATH);
+	const existingUploads = new Set(fs.existsSync(UPLOADS_DIR) ? fs.readdirSync(UPLOADS_DIR) : []);
 
 	let server1 = null;
 	let server2 = null;
 	let server3 = null;
+	let server4 = null;
 	const socketsToClose = [];
 
 	try {
@@ -145,7 +297,16 @@ async function runTests() {
 		assert.ok(indexRes.data.includes("btn-proj-font-plus"), "index.html harus punya #btn-proj-font-plus");
 		assert.ok(indexRes.data.includes("projector-controls"), "index.html harus punya #projector-controls");
 		assert.ok(indexRes.data.includes("projector-bible-stage"), "index.html harus punya #projector-bible-stage");
-		console.log("  ✅ GET / (Display + kontrol font proyektor + virtual stage) OK");
+		assert.ok(indexRes.data.includes("btn-show-materials") && indexRes.data.includes("material-screen"), "index.html harus punya tombol & layar Materi");
+		assert.ok(indexRes.data.includes("materials-modal") && indexRes.data.includes("vendor/pdfjs/pdf.min.js"), "index.html harus punya modal Materi & pdf.js lokal");
+		assert.ok(!/(?:src|href)\s*=\s*["']https?:\/\//i.test(indexRes.data), "index.html harus 100% offline tanpa link CDN eksternal");
+		console.log("  ✅ GET / (Display + font + virtual stage + Materi & pdf.js lokal) OK");
+
+		const pdfJsRes = await fetchHttp("/vendor/pdfjs/pdf.min.js");
+		assert.strictEqual(pdfJsRes.status, 200);
+		const pdfWorkerRes = await fetchHttp("/vendor/pdfjs/pdf.worker.min.js");
+		assert.strictEqual(pdfWorkerRes.status, 200);
+		console.log("  ✅ PDF.js & worker tersedia 100% lokal di /vendor/pdfjs/");
 
 		const remoteRes = await fetchHttp("/remote.html");
 		assert.strictEqual(remoteRes.status, 200);
@@ -156,6 +317,8 @@ async function runTests() {
 		assert.ok(remoteRes.data.includes("bible-mirror-overlay"), "remote.html harus punya #bible-mirror-overlay");
 		assert.ok(remoteRes.data.includes("text-input-modal") && remoteRes.data.includes("confirm-modal"), "remote.html harus punya modal in-app");
 		assert.ok(remoteRes.data.includes("btn-tab-notes") && remoteRes.data.includes("tab-notes"), "remote.html harus punya tab Catatan Khotbah");
+		assert.ok(remoteRes.data.includes("btn-tab-materials") && remoteRes.data.includes("tab-materials"), "remote.html harus punya tab Materi");
+		assert.ok(!/(?:src|href)\s*=\s*["']https?:\/\//i.test(remoteRes.data), "remote.html harus 100% offline tanpa link CDN eksternal");
 		assert.ok(remoteRes.data.includes('type="module"') && remoteRes.data.includes("js/remote/app.js"), "remote.html harus memuat ES module js/remote/app.js");
 		assert.ok(!remoteRes.data.includes("js/remote.js"), "remote.html tidak boleh lagi memuat js/remote.js");
 		assert.ok(!remoteRes.data.includes('id="brush-size"'), "remote.html tidak boleh punya elemen mati brush-size");
@@ -679,6 +842,139 @@ async function runTests() {
 		console.log("  ✅ Fallback kompatibilitas session-state V1 (versesHtml + overlayImage) OK");
 
 		// --------------------------------------------------
+		// 13B. Uji Upload & Presentasi Materi Khotbah (HTTP + Lazy Parser + Anti-Bocor + Persist)
+		// --------------------------------------------------
+		console.log("\n[13B/15] Menguji Upload, Parser Office/PDF, Aman Anti-Bocor, Laser, Persistensi, & Hapus Materi...");
+		const upImg1 = await uploadMultipartFile("/api/materials/upload", "file", "sample-img.png", createSamplePngBuffer(), "image/png");
+		assert.strictEqual(upImg1.status, 201);
+		const img1Mat = JSON.parse(upImg1.data).material;
+		assert.strictEqual(img1Mat.name, "sample-img.png");
+
+		const upImg2 = await uploadMultipartFile("/api/materials/upload", "file", "sample-img.png", createSamplePngBuffer(), "image/png");
+		assert.strictEqual(upImg2.status, 201);
+		const img2Mat = JSON.parse(upImg2.data).material;
+		assert.strictEqual(img2Mat.name, "sample-img (2).png", "Nama file duplikat harus diberi akhiran angka");
+
+		const upBad = await uploadMultipartFile("/api/materials/upload", "file", "virus.exe", Buffer.from("MZ"), "application/octet-stream");
+		assert.strictEqual(upBad.status, 400, "Ekstensi terlarang harus ditolak 400");
+
+		const upPdf = await uploadMultipartFile("/api/materials/upload", "file", "slide-test.pdf", createSamplePdfBuffer(), "application/pdf");
+		assert.strictEqual(upPdf.status, 201);
+		const pdfMat = JSON.parse(upPdf.data).material;
+		const rawPdfRes = await fetchHttp(`/api/materials/${encodeURIComponent(pdfMat.id)}/raw`);
+		assert.strictEqual(rawPdfRes.status, 200);
+		assert.ok(rawPdfRes.data.includes("%PDF-1.4"));
+
+		const upDocx = await uploadMultipartFile(
+			"/api/materials/upload",
+			"file",
+			"naskah.docx",
+			createSampleDocxBuffer(),
+			"application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+		);
+		assert.strictEqual(upDocx.status, 201);
+		const docxMat = JSON.parse(upDocx.data).material;
+		const docxContentRes = await fetchHttp(`/api/materials/${encodeURIComponent(docxMat.id)}/content`);
+		assert.strictEqual(docxContentRes.status, 200);
+		const docxContent = JSON.parse(docxContentRes.data);
+		assert.strictEqual(docxContent.kind, "docx");
+		assert.ok(docxContent.html.includes("Khotbah Minggu"));
+		assert.ok(!docxContent.html.includes("<script"), "HTML DOCX hasil sanitasi tidak boleh punya tag script");
+
+		const upXlsx = await uploadMultipartFile(
+			"/api/materials/upload",
+			"file",
+			"jadwal.xlsx",
+			createSampleXlsxBuffer(600),
+			"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+		);
+		assert.strictEqual(upXlsx.status, 201);
+		const xlsxMat = JSON.parse(upXlsx.data).material;
+		const xlsxContentRes = await fetchHttp(`/api/materials/${encodeURIComponent(xlsxMat.id)}/content`);
+		assert.strictEqual(xlsxContentRes.status, 200);
+		const xlsxContent = JSON.parse(xlsxContentRes.data);
+		assert.strictEqual(xlsxContent.kind, "xlsx");
+		assert.strictEqual(xlsxContent.sheets[0].rows.length, 500, "Baris Excel harus dibatasi maks 500 baris");
+		assert.strictEqual(xlsxContent.sheets[0].truncatedRows, true);
+
+		const upPptx = await uploadMultipartFile(
+			"/api/materials/upload",
+			"file",
+			"presentasi.pptx",
+			createSamplePptxBuffer(),
+			"application/vnd.openxmlformats-officedocument.presentationml.presentation"
+		);
+		assert.strictEqual(upPptx.status, 201);
+		const pptxMat = JSON.parse(upPptx.data).material;
+		const pptxContentRes = await fetchHttp(`/api/materials/${encodeURIComponent(pptxMat.id)}/content`);
+		assert.strictEqual(pptxContentRes.status, 200);
+		const pptxContent = JSON.parse(pptxContentRes.data);
+		assert.strictEqual(pptxContent.kind, "pptx");
+		if (pptxContent.renderMode === "slides") {
+			assert.strictEqual(pptxContent.slides.length, 2);
+			assert.strictEqual(pptxContent.slides[0].title, "Judul Khotbah Slide 1");
+		}
+
+		// Uji Socket.IO Materi + Aman Anti-Bocor + Laser + Restart Persistence + Delete Active
+		const matDispConn = await connectAndCollectInit(["sync-state", "material-state-sync", "materials-updated"]);
+		socketsToClose.push(matDispConn.sock);
+		const matRemConn = await connectAndCollectInit(["sync-state", "material-state-sync"]);
+		socketsToClose.push(matRemConn.sock);
+
+		const projSyncP = new Promise((res) => matDispConn.sock.once("sync-state", res));
+		const matStateP = new Promise((res) => matDispConn.sock.once("material-state-sync", res));
+		matRemConn.sock.emit("material-project", { materialId: pptxMat.id, page: 1, fontScale: 110 });
+		const [projScr, projMatSt] = await Promise.all([projSyncP, matStateP]);
+		assert.strictEqual(projScr.mode, "material");
+		assert.strictEqual(projScr.data.materialId, pptxMat.id);
+		assert.strictEqual(projMatSt.page, 1);
+
+		const page2P = new Promise((res) => matDispConn.sock.once("material-state-sync", res));
+		matRemConn.sock.emit("material-control", { materialId: pptxMat.id, page: 2 });
+		assert.strictEqual((await page2P).page, 2);
+
+		// Pengaman Anti-Bocor: kirim material-control untuk file lain (docxMat.id) -> TIDAK boleh mengubah state proyektor
+		let antiBocorViolated = false;
+		const leakListener = () => {
+			antiBocorViolated = true;
+		};
+		matDispConn.sock.on("material-state-sync", leakListener);
+		matRemConn.sock.emit("material-control", { materialId: docxMat.id, page: 99, scrollPercent: 0.9 });
+		await wait(200);
+		matDispConn.sock.off("material-state-sync", leakListener);
+		assert.strictEqual(antiBocorViolated, false, "Kontrol dari file lain tidak boleh membocori layar proyektor");
+
+		const matLaserP = new Promise((res) => matDispConn.sock.once("material-laser", res));
+		matRemConn.sock.emit("material-laser", { x: 0.25, y: 0.75 });
+		const receivedLaser = await matLaserP;
+		assert.strictEqual(receivedLaser.x, 0.25);
+		assert.strictEqual(receivedLaser.y, 0.75);
+
+		// Tunggu atomic save, restart server, dan pastikan mode=material + page=2 pulih dari disk
+		await wait(750);
+		socketsToClose.forEach((s) => s.disconnect());
+		socketsToClose.length = 0;
+		await stopServer(server3.proc);
+		server3 = null;
+
+		server4 = await startServer(TEST_PORT);
+		const afterMatRestart = await connectAndCollectInit(["sync-state", "material-state-sync"]);
+		socketsToClose.push(afterMatRestart.sock);
+		assert.strictEqual(afterMatRestart.received["sync-state"].mode, "material");
+		assert.strictEqual(afterMatRestart.received["sync-state"].data.materialId, pptxMat.id);
+		assert.strictEqual(afterMatRestart.received["material-state-sync"].page, 2);
+
+		// Hapus file yang sedang tayang -> layar harus kembali ke idle + emit material-deleted
+		const delSyncP = new Promise((res) => afterMatRestart.sock.once("sync-state", res));
+		const delEvP = new Promise((res) => afterMatRestart.sock.once("material-deleted", res));
+		const delRes = await deleteHttp(`/api/materials/${encodeURIComponent(pptxMat.id)}`);
+		assert.strictEqual(delRes.status, 200);
+		const [afterDelSync, afterDelEv] = await Promise.all([delSyncP, delEvP]);
+		assert.strictEqual(afterDelSync.mode, "idle", "Menghapus materi yang sedang tayang harus mereset layar ke idle");
+		assert.strictEqual(afterDelEv.id, pptxMat.id);
+		console.log("  ✅ Upload (Img/Duplicate/PDF/DOCX/XLSX cap 500/PPTX), Anti-Bocor, Laser, Restart, & Hapus Aktif OK");
+
+		// --------------------------------------------------
 		// 14. Verifikasi Statis Implementasi Kode Fase 2, 3, & 4 (ES Modules)
 		// --------------------------------------------------
 		console.log("\n[14/15] Verifikasi Statis Kode Fase 2, 3, & 4 (ES Modules + Isolasi Display)...");
@@ -694,6 +990,7 @@ async function runTests() {
 			"alkitab.js",
 			"whiteboard.js",
 			"notes.js",
+			"materials.js",
 			"app.js",
 		];
 		let combinedRemoteModules = "";
@@ -739,6 +1036,8 @@ async function runTests() {
 		assert.ok(mainJsSource.includes("scheduleHideProjectorControls"), "main.js harus punya auto-hide kontrol proyektor");
 		assert.ok(mainJsSource.includes("updateBibleStageScale"), "main.js harus punya Virtual Stage 1:1");
 		assert.ok(mainJsSource.includes("proj-focus-card"), "main.js harus mendukung Mode Fokus 1 Ayat");
+		assert.ok(mainJsSource.includes("renderProjPdfPage") && mainJsSource.includes("material-laser"), "main.js harus punya renderer PDF & Laser Materi");
+		assert.ok(!/\b(?:window\.)?alert\s*\(/.test(mainJsSource) && !/\b(?:window\.)?confirm\s*\(/.test(mainJsSource) && !/\b(?:window\.)?prompt\s*\(/.test(mainJsSource), "main.js tidak boleh memanggil alert/confirm/prompt");
 		assert.ok(!mainJsSource.includes("sermonNotes") && !mainJsSource.includes("notes-sync"), "Display (main.js) tidak boleh pernah merender sermonNotes");
 		assert.ok(!indexRes.data.includes("notes-sync") && !indexRes.data.includes("sermonNotes"), "Display (index.html) tidak boleh menyertakan catatan pribadi");
 
@@ -751,14 +1050,17 @@ async function runTests() {
 		assert.ok(!styleCssSource.includes(".blackboard-bg") && !styleCssSource.includes(".whiteboard-bg"));
 		assert.ok(styleCssSource.includes(".remote-dark") && styleCssSource.includes(".wb-props-bar"), "style.css harus punya Dark Mode & Whiteboard props bar");
 		assert.ok(styleCssSource.includes(".note-verse-chip") && styleCssSource.includes("#tab-notes"), "style.css harus punya styling panel Catatan Khotbah");
-		console.log("  ✅ Seluruh kontrak statis Fase 2-4, ES Modules (8 file), & isolasi Display terverifikasi");
+		assert.ok(styleCssSource.includes("100dvh"), "style.css harus memakai 100dvh untuk layar mobile");
+		assert.ok(styleCssSource.includes("@media (max-width: 767px)"), "style.css harus punya media query khusus HP max-width: 767px");
+		assert.ok(remoteRes.data.includes("wb-mobile-dock") && remoteRes.data.includes("btn-mobile-bible-picker"), "remote.html harus punya bottom dock Whiteboard & pemilih Alkitab mobile");
+		console.log("  ✅ Seluruh kontrak statis Fase 2-4 + Materi + Mobile HP, ES Modules (9 file), & isolasi Display terverifikasi");
 
 		// --------------------------------------------------
 		// 15. Ringkasan Akhir
 		// --------------------------------------------------
 		console.log("\n[15/15] Membersihkan file uji...");
 		console.log("\n==================================================");
-		console.log("🎉 SEMUA PENGUJIAN END-TO-END FASE 1 - 4 BERHASIL 100%!");
+		console.log("🎉 SEMUA PENGUJIAN END-TO-END MIMBARCAST V2 + MATERI BERHASIL 100%!");
 		console.log("==================================================\n");
 	} finally {
 		socketsToClose.forEach((s) => {
@@ -769,11 +1071,19 @@ async function runTests() {
 		if (server1 && server1.proc) await stopServer(server1.proc);
 		if (server2 && server2.proc) await stopServer(server2.proc);
 		if (server3 && server3.proc) await stopServer(server3.proc);
+		if (server4 && server4.proc) await stopServer(server4.proc);
 
 		if (fs.existsSync(SESSION_PATH)) fs.unlinkSync(SESSION_PATH);
 		if (fs.existsSync(SESSION_TMP_PATH)) fs.unlinkSync(SESSION_TMP_PATH);
 		if (hadSessionFile && sessionBackup !== null) {
 			fs.writeFileSync(SESSION_PATH, sessionBackup, "utf-8");
+		}
+		if (fs.existsSync(UPLOADS_DIR)) {
+			for (const entryName of fs.readdirSync(UPLOADS_DIR)) {
+				if (!existingUploads.has(entryName)) {
+					fs.rmSync(path.join(UPLOADS_DIR, entryName), { recursive: true, force: true });
+				}
+			}
 		}
 	}
 }
